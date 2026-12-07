@@ -1,75 +1,58 @@
-# Netcatty 厂商 AI MCP 工具
+# Netcatty 厂商 AI 插件
 
-让 apiAI（DSH / Codex / Claude / 任何 MCP 客户端）在**后台**直接向厂商官方 AI 助手提问：
+在 **Netcatty 的 Catty Agent 侧边栏** 里直接问厂商官方 AI：
 
 ```text
-apiAI ──MCP stdio──> vendor-ai-mcp.cjs ──无头 Edge/Chrome──> 华为 WeiKnow / H3C 知了 / 锐捷 AZAI ...
+Netcatty Catty Agent ──插件 AI 工具──> 厂商 AI 前端插件 ──本机 HTTP──> 厂商 AI 后台驱动 ──无头 Edge──> 华为 WeiKnow / H3C 知了 / 锐捷 AZAI ...
 ```
 
-- 不打开 Netcatty 终端，不创建主机；
-- AI 直接传 `vendor`、`question`（可带 `model`），拿回厂商官方回答；
-- 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`；
-- 单次首次查询约 30–180 秒，之后由厂商站点响应速度决定。
+- 不打开终端，不创建主机；
+- 工具出现在 Catty 侧边栏，AI 直接调用；
+- 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`。
 
-> 版本 `0.2.0` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+> 版本 `0.3.0` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+
+## 两个插件包
+
+Netcatty 1.2.x 一个插件只能选一个运行时：页面需要浏览器运行时，浏览器自动化需要 Node 运行时。因此拆成两个插件：
+
+| 插件 | 包 | 作用 |
+|---|---|---|
+| 厂商 AI | `com.linyin.vendor-ai-0.3.0.ncpkg` | 贡献「厂商 AI」页面、注册 Catty AI 工具 |
+| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.3.0.ncpkg` | Node 运行时，启动 `127.0.0.1:48765` 并驱动厂商浏览器 |
+
+**两个都要安装并启用。**
 
 ## 安装
 
-Netcatty → **Settings → Plugins → Install from GitHub**：
+在 Netcatty → **Settings → Plugins → Install from GitHub** 安装 `Linyin42/netcatty-vendor-ai`，或从 Release 下载两个 `.ncpkg` 分别导入。
+
+需要以 `NETCATTY_PLUGIN_DEV=1` 启动 Netcatty（第三方插件需要开发者模式）。
+
+## 使用
+
+1. 打开侧边栏里的 **「厂商 AI」** 页面；
+2. 点右上角的 **AI 助手按钮**，或运行命令：
 
 ```text
-Linyin42/netcatty-vendor-ai
+厂商 AI: 打开 Catty 助手
 ```
 
-或下载 Release 里的 `.ncpkg` 导入。需要以 `NETCATTY_PLUGIN_DEV=1` 启动 Netcatty。
-
-## 接入 DSH / apiAI（一条命令）
-
-在 Netcatty 命令面板运行：
+3. 在 Catty 侧边栏里直接问，例如：
 
 ```text
-厂商 AI: 把 MCP 工具加入 DSH / apiAI
+用 vendor_assistant_ask 问华为 S5735-L 怎么查看接口收发光功率
 ```
 
-插件会：
+侧边栏会显示「3 tools」，并带三个示例提示词。
 
-1. 找到 DSH 的两处配置（存在就都写）：
-   - `~/.dsh/profiles/desktop/cordis.patch.yml`：DSH NEXT 桌面版 / apiAI；
-   - `~/.dsh/cordis.patch.yml`：DSH 命令行默认 profile；
-2. 逐个备份原文件；
-3. 写入/更新 `mcp-vendor-ai` 客户端块：
+> Netcatty 1.2.1 的部分构建里，插件页面本身可能显示空白（host-drawn 视图问题）。这不影响 Catty 侧边栏和 AI 工具；用右上角 AI 按钮或上面的命令打开侧边栏即可。
 
-```yaml
-- insert:
-    - id: mcp-vendor-ai
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: vendor_ai
-        transport: stdio
-        command: '<node.exe>'
-        args:
-          - '<插件目录>\dist\vendor-ai-mcp.cjs'
-        cwd: '<插件目录>\dist'
-        toolCallTimeoutMs: 300000
-        failOnStartupError: true
-```
-
-4. 提示重启 DSH 或新开一个会话。桌面版和命令行哪个在用，就重启哪个。
-
-重启后，apiAI 会看到：
-
-```text
-mcp__vendor_ai__vendor_assistant_list
-mcp__vendor_ai__vendor_assistant_ask
-```
-
-需要撤销时运行 `厂商 AI: 从 DSH / apiAI 移除 MCP 工具`。
-
-## 工具
+## Catty 工具
 
 ### `vendor_assistant_list`
 
-无参数。返回六家厂商、登录态和浏览器路径。先调用它确认 vendor key。
+无参数。返回六家厂商、登录态和浏览器路径。
 
 ### `vendor_assistant_ask`
 
@@ -77,91 +60,79 @@ mcp__vendor_ai__vendor_assistant_ask
 {
   "vendor": "huawei",
   "question": "S5735-L 怎么查看接口收发光功率",
-  "model": "S5735-L",
-  "timeoutMs": 180000
+  "model": "S5735-L"
 }
 ```
 
-参数：
+厂商查询通常要 30–120 秒。Netcatty 的插件工具单次调用有 45 秒上限，所以：
 
-| 参数 | 必填 | 说明 |
-|---|---|---|
-| `vendor` | 是 | `huawei` / `h3c` / `ruijie` / `cisco` / `juniper` / `aruba` |
-| `question` | 是 | 问题；最好带型号、版本、现象 |
-| `model` | 否 | 设备型号；如果问题里没有会自动前缀“设备型号：…” |
-| `timeoutMs` | 否 | 单次超时，15–600 秒，默认 180 秒 |
+- 能赶上就返回 `{ status: "ok", answer: "..." }`；
+- 赶不上就返回 `{ status: "running", jobId: "..." }`；
+- AI 会立即调用 `vendor_assistant_poll` 继续等，直到 `ok` / `error`。
 
-返回：`【厂商名】官方回答：...`；失败时返回 `isError: true` 和状态说明（`need_login` / `captcha` / `timeout` / `selector` 等）。
-
-## 登录
-
-在 Netcatty 命令面板运行：
-
-```text
-厂商 AI: 登录厂商助手
-```
-
-选择厂商，在弹出的可见浏览器里完成登录。登录态长期复用。
-
-插件默认优先使用 `~/.aiterminal/assistant_profiles/<vendor>`，可以直接复用你 NetOpsTerminal 已登录过的华为/锐捷。
-
-## 手动配置其他 MCP 客户端
-
-如果不用 DSH，任何支持 stdio MCP 的客户端都可以直接运行：
-
-```text
-<node.exe> "<插件目录>\dist\vendor-ai-mcp.cjs"
-```
-
-标准 MCP 配置示例：
+### `vendor_assistant_poll`
 
 ```json
-{
-  "mcpServers": {
-    "vendor_ai": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": ["C:\\Users\\<you>\\AppData\\Roaming\\netcatty\\plugins\\packages\\com.linyin.vendor-ai\\0.2.0\\package\\dist\\vendor-ai-mcp.cjs"],
-      "env": {
-        "VENDOR_AI_TIMEOUT_MS": "180000"
-      }
-    }
-  }
-}
+{ "jobId": "v_xxx" }
 ```
 
-可选环境变量：
+最多等约 30 秒；AI 会按工具描述自动重复调用。无需用户手动轮询。
 
-| 变量 | 说明 |
+## 命令
+
+| 命令 | 说明 |
 |---|---|
-| `VENDOR_AI_TIMEOUT_MS` | 默认单次超时 |
-| `VENDOR_AI_PROFILE_ROOT` | 浏览器 profile 根目录 |
-| `VENDOR_AI_BROWSER_PATH` | 指定 Edge/Chrome 路径 |
+| `厂商 AI: 打开 Catty 助手` | 在当前「厂商 AI」页打开侧边栏 |
+| `厂商 AI: 登录厂商助手` | 选择厂商，弹出可见浏览器完成登录 |
+| `厂商 AI: 查看厂商登录状态` | 查看六家厂商登录态 |
+
+后台驱动插件的设置：
+
+- **浏览器配置目录**：留空复用 `~/.aiterminal/assistant_profiles`；
+- **浏览器路径**：Edge/Chrome 可执行文件，留空自动检测。
+
+## 后台 API（本机）
+
+后台驱动只监听 `127.0.0.1:48765`，并要求请求头：
+
+```text
+x-vendor-ai-token: linyin-vendor-ai-2026
+```
+
+接口：
+
+- `GET /health`
+- `GET /vendors`
+- `POST /ask` `{ vendor, question, model?, timeoutMs? }`
+- `GET /job/:id?waitMs=30000`
+- `POST /login` `{ vendor }`
 
 ## 实测
 
-- **华为 WeiKnow**：成功返回 S5735-L 查看接口收发光功率的官方回答。
-- **锐捷 AZAI**：当前站点在未有效登录时可能超时；登录后重试，站点改版时需要更新选择器。
-- **H3C / Juniper / Aruba / Cisco**：需要对应登录/验证码；失败会返回状态，不阻塞 AI。
+- 通过插件 AI 工具调用：`vendor_assistant_list` 正常返回华为/锐捷已登录；
+- `vendor_assistant_ask` 华为 S5735-L 光功率：首次调用约 30 秒返回 `running`，`poll` 后返回官方回答；
+- Catty 侧边栏能识别「3 tools」并自动调用 `vendor_assistant_ask` / `vendor_assistant_poll`。
 
-## 已知限制
+## 限制
 
-- 厂商网页改版会导致选择器失效；插件会返回 `selector` 状态，需要更新 `src/vendor/specs.cjs`。
-- 厂商 AI 是浏览器自动化，单次 30–180 秒；MCP 客户端工具超时要 ≥ 300 秒。
-- 0.1.0 的“终端主机”方案已被 0.2.0 取代；如果之前导入过“厂商 AI”主机，可以删除。
-- 插件会启动系统 Edge/Chrome；只安装可信插件。
+- 锐捷 AZAI 在登录态失效或站点改版时可能超时；失败会返回 `error`，不阻塞 AI。
+- 厂商网页改版会导致选择器失效，需要更新 `src/vendor/specs.cjs`。
+- 插件页面在 Netcatty 1.2.1 部分构建里可能空白；侧边栏和工具不受影响。
+- 浏览器自动化单次 30–120 秒；工具采用 running/poll 两段式适配 Netcatty 的 45 秒工具上限。
 
 ## 构建
 
 ```powershell
 cd D:\github_ku\netcatty-vendor-ai
 node build.mjs
-node D:\github_ku\Netcatty\packages\plugin-cli\dist\cli.js pack .package --out .\com.linyin.vendor-ai-0.2.0.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.3.0.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.3.0.ncpkg
 ```
 
-`build.mjs` 会生成两个文件：
+`build.mjs` 生成：
 
-- `dist/index.js`：Netcatty 插件（登录/状态/DSH 安装命令）；
-- `dist/vendor-ai-mcp.cjs`：独立 MCP stdio server（apiAI 直接运行）。
+- `dist/frontend.js`：浏览器运行时，页面 + Catty 工具；
+- `dist/backend.js`：Node 运行时，厂商浏览器驱动 + 本机 HTTP。
 
 ## 许可与来源
 

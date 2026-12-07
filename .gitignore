@@ -1,5 +1,7 @@
 node_modules/
 dist/
 .package/
+.package-frontend/
+.package-backend/
 build-info.json
 *.ncpkg

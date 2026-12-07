@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "id": "com.linyin.vendor-ai.backend",
+  "name": "vendor-ai-backend",
+  "displayName": {
+    "en": "Vendor AI Backend",
+    "zh-CN": "厂商 AI 后台驱动"
+  },
+  "description": {
+    "en": "Background browser driver for the Vendor AI plugin. Runs a localhost-only service on 127.0.0.1:48765 and reuses the signed-in vendor browser profiles.",
+    "zh-CN": "厂商 AI 插件的后台浏览器驱动。仅在 127.0.0.1:48765 提供本机服务，复用已登录的厂商浏览器配置。"
+  },
+  "version": "0.3.0",
+  "publisher": "linyin",
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "netcatty": ">=1.2.0",
+    "api": ">=0.1.0-internal.1 <0.2.0"
+  },
+  "main": {
+    "node": "dist/backend.js"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "permissions": {
+    "required": [
+      "runtime.advanced",
+      "settings.read"
+    ]
+  },
+  "contributes": {
+    "settings": [
+      {
+        "id": "com.linyin.vendor-ai.backend.profileRoot",
+        "label": {
+          "en": "Browser profile root (optional)",
+          "zh-CN": "浏览器配置目录（可选）"
+        },
+        "description": {
+          "en": "Where vendor sign-in profiles are kept. Leave empty to reuse ~/.aiterminal/assistant_profiles when present.",
+          "zh-CN": "厂商登录态的浏览器配置目录。留空则优先复用 ~/.aiterminal/assistant_profiles。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.backend.browserPath",
+        "label": {
+          "en": "Browser path (optional)",
+          "zh-CN": "浏览器路径（可选）"
+        },
+        "description": {
+          "en": "Edge or Chrome executable. Leave empty to auto-detect the system browser.",
+          "zh-CN": "Edge 或 Chrome 的可执行文件路径。留空则自动检测系统浏览器。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      }
+    ]
+  }
+}

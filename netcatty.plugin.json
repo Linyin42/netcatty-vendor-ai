@@ -3,14 +3,14 @@
   "id": "com.linyin.vendor-ai",
   "name": "vendor-ai",
   "displayName": {
-    "en": "Vendor AI MCP",
-    "zh-CN": "厂商 AI MCP 工具"
+    "en": "Vendor AI",
+    "zh-CN": "厂商 AI"
   },
   "description": {
-    "en": "Background MCP tools that ask Huawei, H3C, Ruijie, Cisco, Juniper or Aruba's official AI assistant for vendor commands.",
-    "zh-CN": "后台 MCP 工具：让 apiAI 直接向华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI 助手询问型号命令和报错。"
+    "en": "Ask Huawei, H3C, Ruijie, Cisco, Juniper or Aruba's official AI inside Netcatty's Catty sidebar. Requires the Vendor AI Backend plugin.",
+    "zh-CN": "在 Netcatty 的 Catty 侧边栏里直接问华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI。需要同时安装「厂商 AI 后台驱动」插件。"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -19,91 +19,45 @@
   },
   "features": {
     "required": [
-      "host.interactions",
+      "views.vault-pages",
+      "views.host-drawn",
+      "ai.sidebar-tools",
+      "ai.model-invocation",
       "commands.interactive"
     ]
   },
   "main": {
-    "node": "dist/index.js"
+    "browser": "dist/frontend.js"
   },
   "activationEvents": [
-    "onCommand:com.linyin.vendor-ai.login",
-    "onCommand:com.linyin.vendor-ai.status",
-    "onCommand:com.linyin.vendor-ai.install-dsh",
-    "onCommand:com.linyin.vendor-ai.remove-dsh"
+    "onView:com.linyin.vendor-ai.panel"
   ],
   "permissions": {
     "required": [
-      "runtime.advanced",
-      "settings.read",
+      "views",
       "commands",
       "menus",
-      "storage"
-    ],
-    "optional": [
-      "ui.interact"
+      "ui.interact",
+      "ai.invoke",
+      {
+        "permission": "network",
+        "resources": [
+          "http://127.0.0.1:48765"
+        ],
+        "reason": "Talk to the local Vendor AI backend driver on 127.0.0.1:48765"
+      }
     ]
   },
   "contributes": {
-    "settings": [
-      {
-        "id": "com.linyin.vendor-ai.profileRoot",
-        "label": {
-          "en": "Browser profile root (optional)",
-          "zh-CN": "浏览器配置目录（可选）"
-        },
-        "description": {
-          "en": "Where vendor sign-in profiles are kept. Leave empty to reuse ~/.aiterminal/assistant_profiles when present.",
-          "zh-CN": "厂商登录态的浏览器配置目录。留空则优先复用 ~/.aiterminal/assistant_profiles。"
-        },
-        "control": "text",
-        "scope": "application",
-        "default": ""
-      },
-      {
-        "id": "com.linyin.vendor-ai.browserPath",
-        "label": {
-          "en": "Browser path (optional)",
-          "zh-CN": "浏览器路径（可选）"
-        },
-        "description": {
-          "en": "Edge or Chrome executable. Leave empty to auto-detect the system browser.",
-          "zh-CN": "Edge 或 Chrome 的可执行文件路径。留空则自动检测系统浏览器。"
-        },
-        "control": "text",
-        "scope": "application",
-        "default": ""
-      },
-      {
-        "id": "com.linyin.vendor-ai.nodePath",
-        "label": {
-          "en": "Node.js executable (optional)",
-          "zh-CN": "Node.js 路径（可选）"
-        },
-        "description": {
-          "en": "Node.js used by the MCP server entry written into DSH. Leave empty to auto-detect.",
-          "zh-CN": "写入 DSH 的 MCP server 使用的 Node.js。留空自动检测。"
-        },
-        "control": "text",
-        "scope": "application",
-        "default": ""
-      },
-      {
-        "id": "com.linyin.vendor-ai.dshConfigPath",
-        "label": {
-          "en": "DSH config file (optional)",
-          "zh-CN": "DSH 配置文件（可选）"
-        },
-        "description": {
-          "en": "cordis.patch.yml to write the MCP block into. Leave empty to write both ~/.dsh/profiles/desktop/cordis.patch.yml (DSH NEXT desktop) and ~/.dsh/cordis.patch.yml (DSH CLI) when they exist.",
-          "zh-CN": "写入 MCP 配置块的 cordis.patch.yml。留空则同时写入已存在的 ~/.dsh/profiles/desktop/cordis.patch.yml（DSH NEXT 桌面版）和 ~/.dsh/cordis.patch.yml（DSH 命令行）。"
-        },
-        "control": "text",
-        "scope": "application",
-        "default": ""
-      }
-    ],
     "commands": [
+      {
+        "id": "com.linyin.vendor-ai.open",
+        "title": {
+          "en": "Vendor AI: Open Catty assistant",
+          "zh-CN": "厂商 AI: 打开 Catty 助手"
+        },
+        "interactive": true
+      },
       {
         "id": "com.linyin.vendor-ai.login",
         "title": {
@@ -119,27 +73,11 @@
           "zh-CN": "厂商 AI: 查看厂商登录状态"
         },
         "interactive": true
-      },
-      {
-        "id": "com.linyin.vendor-ai.install-dsh",
-        "title": {
-          "en": "Vendor AI: Add MCP tools to DSH / apiAI",
-          "zh-CN": "厂商 AI: 把 MCP 工具加入 DSH / apiAI"
-        },
-        "interactive": true
-      },
-      {
-        "id": "com.linyin.vendor-ai.remove-dsh",
-        "title": {
-          "en": "Vendor AI: Remove MCP tools from DSH / apiAI",
-          "zh-CN": "厂商 AI: 从 DSH / apiAI 移除 MCP 工具"
-        },
-        "interactive": true
       }
     ],
     "menus": [
       {
-        "command": "com.linyin.vendor-ai.install-dsh",
+        "command": "com.linyin.vendor-ai.open",
         "location": "commandPalette",
         "group": "厂商 AI"
       },
@@ -152,11 +90,17 @@
         "command": "com.linyin.vendor-ai.status",
         "location": "commandPalette",
         "group": "厂商 AI"
-      },
+      }
+    ],
+    "views": [
       {
-        "command": "com.linyin.vendor-ai.remove-dsh",
-        "location": "commandPalette",
-        "group": "厂商 AI"
+        "id": "com.linyin.vendor-ai.panel",
+        "title": {
+          "en": "Vendor AI",
+          "zh-CN": "厂商 AI"
+        },
+        "location": "vault-page",
+        "order": 20
       }
     ]
   }
