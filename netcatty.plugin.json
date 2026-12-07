@@ -3,14 +3,14 @@
   "id": "com.linyin.vendor-ai",
   "name": "vendor-ai",
   "displayName": {
-    "en": "Vendor AI Assistants",
-    "zh-CN": "厂商官方 AI 助手"
+    "en": "Vendor AI MCP",
+    "zh-CN": "厂商 AI MCP 工具"
   },
   "description": {
-    "en": "Ask the official AI assistant of Huawei, H3C, Ruijie, Cisco, Juniper or Aruba from a Netcatty terminal host.",
-    "zh-CN": "在 Netcatty 里直接向华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI 助手提问，拿回厂商原话。"
+    "en": "Background MCP tools that ask Huawei, H3C, Ruijie, Cisco, Juniper or Aruba's official AI assistant for vendor commands.",
+    "zh-CN": "后台 MCP 工具：让 apiAI 直接向华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI 助手询问型号命令和报错。"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -27,16 +27,14 @@
     "node": "dist/index.js"
   },
   "activationEvents": [
-    "onProvider:com.linyin.vendor-ai.connection",
-    "onProvider:com.linyin.vendor-ai.importer",
     "onCommand:com.linyin.vendor-ai.login",
-    "onCommand:com.linyin.vendor-ai.status"
+    "onCommand:com.linyin.vendor-ai.status",
+    "onCommand:com.linyin.vendor-ai.install-dsh",
+    "onCommand:com.linyin.vendor-ai.remove-dsh"
   ],
   "permissions": {
     "required": [
       "runtime.advanced",
-      "provider.connection",
-      "provider.importer",
       "settings.read",
       "commands",
       "menus",
@@ -48,36 +46,6 @@
   },
   "contributes": {
     "settings": [
-      {
-        "id": "com.linyin.vendor-ai.timeoutMs",
-        "label": {
-          "en": "Vendor answer timeout (ms)",
-          "zh-CN": "厂商回答超时（毫秒）"
-        },
-        "description": {
-          "en": "How long to wait for one vendor assistant answer. First calls can take 30-180 seconds.",
-          "zh-CN": "单次等待厂商助手回答的时长。首次调用可能要 30-180 秒。"
-        },
-        "control": "number",
-        "scope": "application",
-        "default": 180000,
-        "minimum": 15000,
-        "maximum": 600000
-      },
-      {
-        "id": "com.linyin.vendor-ai.groupPrefix",
-        "label": {
-          "en": "Import group",
-          "zh-CN": "导入分组"
-        },
-        "description": {
-          "en": "Imported vendor AI hosts are placed under this group.",
-          "zh-CN": "导入的厂商 AI 主机会放在这个分组下。"
-        },
-        "control": "text",
-        "scope": "application",
-        "default": "厂商 AI"
-      },
       {
         "id": "com.linyin.vendor-ai.profileRoot",
         "label": {
@@ -105,6 +73,34 @@
         "control": "text",
         "scope": "application",
         "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.nodePath",
+        "label": {
+          "en": "Node.js executable (optional)",
+          "zh-CN": "Node.js 路径（可选）"
+        },
+        "description": {
+          "en": "Node.js used by the MCP server entry written into DSH. Leave empty to auto-detect.",
+          "zh-CN": "写入 DSH 的 MCP server 使用的 Node.js。留空自动检测。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.dshConfigPath",
+        "label": {
+          "en": "DSH config file (optional)",
+          "zh-CN": "DSH 配置文件（可选）"
+        },
+        "description": {
+          "en": "cordis.patch.yml to write the MCP block into. Leave empty to write both ~/.dsh/profiles/desktop/cordis.patch.yml (DSH NEXT desktop) and ~/.dsh/cordis.patch.yml (DSH CLI) when they exist.",
+          "zh-CN": "写入 MCP 配置块的 cordis.patch.yml。留空则同时写入已存在的 ~/.dsh/profiles/desktop/cordis.patch.yml（DSH NEXT 桌面版）和 ~/.dsh/cordis.patch.yml（DSH 命令行）。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
       }
     ],
     "commands": [
@@ -123,9 +119,30 @@
           "zh-CN": "厂商 AI: 查看厂商登录状态"
         },
         "interactive": true
+      },
+      {
+        "id": "com.linyin.vendor-ai.install-dsh",
+        "title": {
+          "en": "Vendor AI: Add MCP tools to DSH / apiAI",
+          "zh-CN": "厂商 AI: 把 MCP 工具加入 DSH / apiAI"
+        },
+        "interactive": true
+      },
+      {
+        "id": "com.linyin.vendor-ai.remove-dsh",
+        "title": {
+          "en": "Vendor AI: Remove MCP tools from DSH / apiAI",
+          "zh-CN": "厂商 AI: 从 DSH / apiAI 移除 MCP 工具"
+        },
+        "interactive": true
       }
     ],
     "menus": [
+      {
+        "command": "com.linyin.vendor-ai.install-dsh",
+        "location": "commandPalette",
+        "group": "厂商 AI"
+      },
       {
         "command": "com.linyin.vendor-ai.login",
         "location": "commandPalette",
@@ -135,47 +152,11 @@
         "command": "com.linyin.vendor-ai.status",
         "location": "commandPalette",
         "group": "厂商 AI"
-      }
-    ],
-    "providers": [
-      {
-        "id": "com.linyin.vendor-ai.connection",
-        "label": {
-          "en": "Vendor official AI assistant",
-          "zh-CN": "厂商官方 AI 助手"
-        },
-        "description": {
-          "en": "A terminal-style chat with one vendor's official AI assistant (browser-driven).",
-          "zh-CN": "以终端聊天方式连接某个厂商的官方 AI 助手（浏览器驱动）。"
-        },
-        "kind": "connection",
-        "configurationSchema": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "vendor": {
-              "type": "string",
-              "enum": ["huawei", "h3c", "ruijie", "cisco", "juniper", "aruba"]
-            },
-            "timeoutMs": {
-              "type": "integer",
-              "minimum": 15000,
-              "maximum": 600000
-            }
-          }
-        }
       },
       {
-        "id": "com.linyin.vendor-ai.importer",
-        "label": {
-          "en": "Vendor AI assistants",
-          "zh-CN": "厂商 AI 助手"
-        },
-        "description": {
-          "en": "Create one Netcatty host for each supported vendor AI assistant.",
-          "zh-CN": "为每个支持的厂商 AI 助手生成一个 Netcatty 主机。"
-        },
-        "kind": "importer"
+        "command": "com.linyin.vendor-ai.remove-dsh",
+        "location": "commandPalette",
+        "group": "厂商 AI"
       }
     ]
   }

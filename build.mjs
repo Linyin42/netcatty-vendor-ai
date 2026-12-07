@@ -28,6 +28,16 @@ await esbuild.build({
   legalComments: "none",
   logLevel: "info",
 });
+await esbuild.build({
+  entryPoints: [path.join(root, "src/mcp.ts")],
+  outfile: path.join(root, "dist/vendor-ai-mcp.cjs"),
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  legalComments: "none",
+  logLevel: "info",
+});
 
 const staging = path.join(root, ".package");
 await rm(staging, { recursive: true, force: true });
@@ -42,7 +52,10 @@ for (const file of ["README.md", "LICENSE"]) {
 
 const manifest = JSON.parse(await readFile(path.join(root, "netcatty.plugin.json"), "utf8"));
 if (manifest.main?.node !== "dist/index.js") throw new Error("Unexpected Node entrypoint");
-if (!manifest.contributes?.providers?.length) throw new Error("Plugin has no providers");
+if (!manifest.contributes?.commands?.length) throw new Error("Plugin has no commands");
+if (!(await stat(path.join(root, "dist", "vendor-ai-mcp.cjs")).then((info) => info.isFile(), () => false))) {
+  throw new Error("MCP server bundle is missing");
+}
 await writeFile(
   path.join(root, "build-info.json"),
   `${JSON.stringify({ plugin: manifest.id, version: manifest.version, builtAt: new Date().toISOString() }, null, 2)}\n`,
