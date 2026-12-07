@@ -10,7 +10,7 @@
     "en": "Background browser driver for the Vendor AI plugin. Runs a localhost-only service on 127.0.0.1:48765 and reuses the signed-in vendor browser profiles.",
     "zh-CN": "厂商 AI 插件的后台浏览器驱动。仅在 127.0.0.1:48765 提供本机服务，复用已登录的厂商浏览器配置。"
   },
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -90,3 +90,4 @@
     ]
   }
 }
+

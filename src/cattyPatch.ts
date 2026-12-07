@@ -25,7 +25,8 @@ const GLOBAL_MARKER = "__netcattyVendorTools";
 const PANEL_MARKER = "__netcattyVendorToolsPoller";
 const GLOBAL_ANCHOR = "pluginTools:i.pluginContext?.tools";
 const PROMPT_ANCHOR = "## Guidelines\n\n1. **Plan before acting.**";
-const PROMPT_RULE = "## Guidelines\n\n0. **Vendor questions use the vendor AI.** For Huawei/H3C/Ruijie/Cisco/Juniper/Aruba device model, CLI command, alarm or version questions—especially on read-only serial/console sessions—call vendor_assistant_ask before terminal_execute. It is read-only and does not need a writable terminal.\n\n1. **Plan before acting.**";
+const PROMPT_RULE_MARKER = "Vendor and read-only sessions";
+const PROMPT_RULE = "## Guidelines\n\n0. **Vendor and read-only sessions.** For Huawei/H3C/Ruijie/Cisco/Juniper/Aruba device model, CLI command, alarm or version questions, call vendor_assistant_ask first. On a read-only serial/console session, do not try to send commands with terminal_execute; use terminal_poll to read visible output and ask the user to type commands suggested by the vendor AI. vendor_assistant_ask is read-only and needs no writable terminal.\n\n1. **Plan before acting.**";
 
 const PANEL_POLLER = `
 // ${PANEL_MARKER}
@@ -63,14 +64,18 @@ function findAsset(dir: string, prefix: string): string | null {
 }
 
 function patchGlobal(text: string): string {
-  if (text.includes(GLOBAL_MARKER)) return text;
-  if (!text.includes(GLOBAL_ANCHOR)) throw new Error(`找不到 globalAgentRuntime 锚点 ${GLOBAL_ANCHOR}`);
-  let next = text.replace(
-    GLOBAL_ANCHOR,
-    "pluginTools:[...(i.pluginContext?.tools??[]),...(globalThis.__netcattyVendorTools??[])]",
-  );
-  if (!next.includes(PROMPT_ANCHOR)) throw new Error("找不到 Catty 系统提示词锚点");
-  next = next.replace(PROMPT_ANCHOR, PROMPT_RULE);
+  let next = text;
+  if (!next.includes(GLOBAL_MARKER)) {
+    if (!next.includes(GLOBAL_ANCHOR)) throw new Error(`找不到 globalAgentRuntime 锚点 ${GLOBAL_ANCHOR}`);
+    next = next.replace(
+      GLOBAL_ANCHOR,
+      "pluginTools:[...(i.pluginContext?.tools??[]),...(globalThis.__netcattyVendorTools??[])]",
+    );
+  }
+  if (!next.includes(PROMPT_RULE_MARKER)) {
+    if (!next.includes(PROMPT_ANCHOR)) throw new Error("找不到 Catty 系统提示词锚点");
+    next = next.replace(PROMPT_ANCHOR, PROMPT_RULE);
+  }
   return next;
 }
 

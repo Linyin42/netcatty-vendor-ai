@@ -11,7 +11,7 @@ Catty Agent（串口/SSH/终端侧边栏）──插件 AI 工具──> 厂商 
 - 串口/console 会话是只读的，Catty 不能 `terminal_execute` 写命令，正好用厂商 AI 工具查型号、命令和报错；
 - 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`。
 
-> 版本 `0.4.0` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+> 版本 `0.4.1` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
 
 ## 两个插件包
 
@@ -19,14 +19,14 @@ Netcatty 1.2.x 一个插件只能选一个运行时：页面需要浏览器运�
 
 | 插件 | 包 | 作用 |
 |---|---|---|
-| 厂商 AI | `com.linyin.vendor-ai-0.4.0.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
-| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.0.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
+| 厂商 AI | `com.linyin.vendor-ai-0.4.1.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
+| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.1.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
 
 **两个都要安装并启用。**
 
-## 让全局 Catty 调用厂商 AI（0.4.0 新增）
+## 让全局 Catty 调用厂商 AI（0.4.1 新增）
 
-Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.0 增加一个小的宿主编译补丁：
+Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.1 增加一个小的宿主编译补丁：
 
 1. 运行命令：
 
@@ -42,7 +42,7 @@ Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普�
 
 - 把全局插件工具同步到 `globalThis.__netcattyVendorTools`；
 - 让 `globalAgentRuntime` 把厂商工具加入**所有** Catty 工具集；
-- 在 Catty 系统提示词里加一条：华为/华三/锐捷/Cisco/Juniper/Aruba 的型号、命令、告警、版本问题，优先调用 `vendor_assistant_ask`，包括只读串口会话。
+- 在 Catty 系统提示词里加一条：华为/华三/锐捷/Cisco/Juniper/Aruba 的型号、命令、告警、版本问题，优先调用 `vendor_assistant_ask`；只读串口/console 会话不要用 `terminal_execute` 写命令，改用 `terminal_poll` 读现有输出，并让用户输入厂商 AI 给出的命令。
 
 补丁会备份原文件到：
 
@@ -57,8 +57,8 @@ Netcatty 升级后补丁会失效，再运行一次上面的命令即可。
 Release 里有两个资产：
 
 ```text
-com.linyin.vendor-ai-0.4.0.ncpkg
-com.linyin.vendor-ai-backend-0.4.0.ncpkg
+com.linyin.vendor-ai-0.4.1.ncpkg
+com.linyin.vendor-ai-backend-0.4.1.ncpkg
 ```
 
 分别导入 Netcatty，或在 Settings → Plugins 里安装。需要 `NETCATTY_PLUGIN_DEV=1`。
@@ -77,7 +77,7 @@ com.linyin.vendor-ai-backend-0.4.0.ncpkg
 用 vendor_assistant_ask 问锐捷 RG-S5750 怎么查看版本和光功率
 ```
 
-0.4.0 的 Catty 会优先调用 `vendor_assistant_ask`，而不是去串口里执行 `show version`（串口会话对 AI 是只读的，写不进去）。
+0.4.1 的 Catty 会优先调用 `vendor_assistant_ask`，而不是去串口里执行 `show version`（串口会话对 AI 是只读的，写不进去）。如果它需要读设备当前输出，会用 `terminal_poll` 读串口已有回显，然后让你手动输入厂商 AI 给出的命令。
 
 ## Catty 工具
 
@@ -152,8 +152,8 @@ x-vendor-ai-token: linyin-vendor-ai-2026
 ```powershell
 cd D:\github_ku\netcatty-vendor-ai
 node build.mjs
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.0.ncpkg
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.0.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.1.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.1.ncpkg
 ```
 
 ## 许可与来源
@@ -163,3 +163,4 @@ GPL-3.0-or-later。
 `src/vendor/cdp.cjs`、`driver.cjs`、`specs.cjs` 改编自 Netcatty 的 GPL-3.0
 `electron/bridges/aiBridge/vendorAssistant/`。厂商站点选择器以各厂商公开页面为准，
 商标归各厂商所有。
+
