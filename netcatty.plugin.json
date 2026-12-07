@@ -1,0 +1,182 @@
+{
+  "manifestVersion": 1,
+  "id": "com.linyin.vendor-ai",
+  "name": "vendor-ai",
+  "displayName": {
+    "en": "Vendor AI Assistants",
+    "zh-CN": "厂商官方 AI 助手"
+  },
+  "description": {
+    "en": "Ask the official AI assistant of Huawei, H3C, Ruijie, Cisco, Juniper or Aruba from a Netcatty terminal host.",
+    "zh-CN": "在 Netcatty 里直接向华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI 助手提问，拿回厂商原话。"
+  },
+  "version": "0.1.0",
+  "publisher": "linyin",
+  "license": "GPL-3.0-or-later",
+  "engines": {
+    "netcatty": ">=1.2.0",
+    "api": ">=0.1.0-internal.1 <0.2.0"
+  },
+  "features": {
+    "required": [
+      "host.interactions",
+      "commands.interactive"
+    ]
+  },
+  "main": {
+    "node": "dist/index.js"
+  },
+  "activationEvents": [
+    "onProvider:com.linyin.vendor-ai.connection",
+    "onProvider:com.linyin.vendor-ai.importer",
+    "onCommand:com.linyin.vendor-ai.login",
+    "onCommand:com.linyin.vendor-ai.status"
+  ],
+  "permissions": {
+    "required": [
+      "runtime.advanced",
+      "provider.connection",
+      "provider.importer",
+      "settings.read",
+      "commands",
+      "menus",
+      "storage"
+    ],
+    "optional": [
+      "ui.interact"
+    ]
+  },
+  "contributes": {
+    "settings": [
+      {
+        "id": "com.linyin.vendor-ai.timeoutMs",
+        "label": {
+          "en": "Vendor answer timeout (ms)",
+          "zh-CN": "厂商回答超时（毫秒）"
+        },
+        "description": {
+          "en": "How long to wait for one vendor assistant answer. First calls can take 30-180 seconds.",
+          "zh-CN": "单次等待厂商助手回答的时长。首次调用可能要 30-180 秒。"
+        },
+        "control": "number",
+        "scope": "application",
+        "default": 180000,
+        "minimum": 15000,
+        "maximum": 600000
+      },
+      {
+        "id": "com.linyin.vendor-ai.groupPrefix",
+        "label": {
+          "en": "Import group",
+          "zh-CN": "导入分组"
+        },
+        "description": {
+          "en": "Imported vendor AI hosts are placed under this group.",
+          "zh-CN": "导入的厂商 AI 主机会放在这个分组下。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": "厂商 AI"
+      },
+      {
+        "id": "com.linyin.vendor-ai.profileRoot",
+        "label": {
+          "en": "Browser profile root (optional)",
+          "zh-CN": "浏览器配置目录（可选）"
+        },
+        "description": {
+          "en": "Where vendor sign-in profiles are kept. Leave empty to reuse ~/.aiterminal/assistant_profiles when present.",
+          "zh-CN": "厂商登录态的浏览器配置目录。留空则优先复用 ~/.aiterminal/assistant_profiles。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.browserPath",
+        "label": {
+          "en": "Browser path (optional)",
+          "zh-CN": "浏览器路径（可选）"
+        },
+        "description": {
+          "en": "Edge or Chrome executable. Leave empty to auto-detect the system browser.",
+          "zh-CN": "Edge 或 Chrome 的可执行文件路径。留空则自动检测系统浏览器。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      }
+    ],
+    "commands": [
+      {
+        "id": "com.linyin.vendor-ai.login",
+        "title": {
+          "en": "Vendor AI: Sign in to a vendor assistant",
+          "zh-CN": "厂商 AI: 登录厂商助手"
+        },
+        "interactive": true
+      },
+      {
+        "id": "com.linyin.vendor-ai.status",
+        "title": {
+          "en": "Vendor AI: Show vendor login states",
+          "zh-CN": "厂商 AI: 查看厂商登录状态"
+        },
+        "interactive": true
+      }
+    ],
+    "menus": [
+      {
+        "command": "com.linyin.vendor-ai.login",
+        "location": "commandPalette",
+        "group": "厂商 AI"
+      },
+      {
+        "command": "com.linyin.vendor-ai.status",
+        "location": "commandPalette",
+        "group": "厂商 AI"
+      }
+    ],
+    "providers": [
+      {
+        "id": "com.linyin.vendor-ai.connection",
+        "label": {
+          "en": "Vendor official AI assistant",
+          "zh-CN": "厂商官方 AI 助手"
+        },
+        "description": {
+          "en": "A terminal-style chat with one vendor's official AI assistant (browser-driven).",
+          "zh-CN": "以终端聊天方式连接某个厂商的官方 AI 助手（浏览器驱动）。"
+        },
+        "kind": "connection",
+        "configurationSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "vendor": {
+              "type": "string",
+              "enum": ["huawei", "h3c", "ruijie", "cisco", "juniper", "aruba"]
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 15000,
+              "maximum": 600000
+            }
+          }
+        }
+      },
+      {
+        "id": "com.linyin.vendor-ai.importer",
+        "label": {
+          "en": "Vendor AI assistants",
+          "zh-CN": "厂商 AI 助手"
+        },
+        "description": {
+          "en": "Create one Netcatty host for each supported vendor AI assistant.",
+          "zh-CN": "为每个支持的厂商 AI 助手生成一个 Netcatty 主机。"
+        },
+        "kind": "importer"
+      }
+    ]
+  }
+}

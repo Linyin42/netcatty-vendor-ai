@@ -1,0 +1,17 @@
+{
+  "name": "netcatty-vendor-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Netcatty plugin: vendor official AI assistants as terminal hosts",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Linyin42/netcatty-vendor-ai.git"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "pack": "node build.mjs && node ../Netcatty/packages/plugin-cli/dist/cli.js pack .package --out ./com.linyin.vendor-ai-0.1.0.ncpkg",
+    "validate": "node ../Netcatty/packages/plugin-cli/dist/cli.js validate .package"
+  }
+}
