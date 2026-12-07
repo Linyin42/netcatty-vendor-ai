@@ -15,6 +15,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { definePlugin, type PluginContext } from "@netcatty/plugin-sdk";
+import { applyCattyPatch, cattyPatchStatus } from "./cattyPatch";
 import vendorDriver from "./vendor/driver.cjs";
 import vendorSpecs from "./vendor/specs.cjs";
 
@@ -391,9 +392,114 @@ function startServer(context: PluginContext): void {
   });
 }
 
+async function registerAiTools(context: PluginContext): Promise<void> {
+  const tools = [
+    {
+      name: "vendor_assistant_list",
+      description: "List the supported network-vendor official AI assistants (Huawei WeiKnow, H3C Zhiliao, Ruijie AZAI, Cisco, Juniper, Aruba) and their sign-in state. Call this before vendor_assistant_ask when the vendor key is unclear.",
+      inputSchema: { type: "object", properties: {}, required: [] },
+      risk: "read",
+    },
+    {
+      name: "vendor_assistant_ask",
+      description: "Ask a network vendor's official AI assistant for a device model, CLI command, alarm, version behaviour or configuration syntax. This works without a writable terminal, including read-only serial/console sessions. Put the device model and version in `question` (or pass `model`). Queries often take 30-120 seconds. If the result is {status:'running',jobId}, immediately call vendor_assistant_poll with that jobId and repeat until status is ok or error.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          vendor: { type: "string", enum: ["huawei", "h3c", "ruijie", "cisco", "juniper", "aruba"], description: "Vendor key: huawei / h3c / ruijie / cisco / juniper / aruba" },
+          question: { type: "string", description: "The question for the official assistant. Include device model and software version when known." },
+          model: { type: "string", description: "Optional device model or version, prefixed to the question when absent." },
+        },
+        required: ["vendor", "question"],
+      },
+      risk: "read",
+    },
+    {
+      name: "vendor_assistant_poll",
+      description: "Wait up to about 30 seconds for a vendor query started by vendor_assistant_ask. Pass the jobId. Repeat while status is 'running'; stop when status is 'ok' or 'error'.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          jobId: { type: "string", description: "The jobId returned by vendor_assistant_ask or a previous poll." },
+        },
+        required: ["jobId"],
+      },
+      risk: "read",
+    },
+  ];
+
+  await (context.ai as any).registerTools(tools, async (toolName: string, args: Record<string, any>) => {
+    if (toolName === "vendor_assistant_list") {
+      const status = await vendorStatus(context);
+      return {
+        ok: status.ok,
+        vendors: status.vendors,
+        browser: status.browser,
+        ...(status.error ? { error: status.error } : {}),
+        loginText: Object.fromEntries(status.vendors.map((vendor) => [vendor.key, loginText(vendor.login)])),
+      };
+    }
+    if (toolName === "vendor_assistant_ask") {
+      const vendor = resolveVendor(args?.vendor);
+      if (!vendor) return { ok: false, status: "error", error: `未知厂商：${String(args?.vendor ?? "")}` };
+      let question = typeof args?.question === "string" ? args.question.trim() : "";
+      if (!question) return { ok: false, status: "error", error: "question 不能为空" };
+      const model = typeof args?.model === "string" ? args.model.trim() : "";
+      if (model && !question.toLowerCase().includes(model.toLowerCase())) {
+        question = `设备型号：${model}。${question}`;
+      }
+      const job = startAsk(context, vendor, question, clampTimeout(args?.timeoutMs));
+      await waitForJob(job, 30_000);
+      return jobPayload(job);
+    }
+    if (toolName === "vendor_assistant_poll") {
+      const jobId = typeof args?.jobId === "string" ? args.jobId : "";
+      const job = jobs.get(jobId);
+      if (!job) return { ok: false, status: "error", error: `没有找到任务 ${jobId}` };
+      await waitForJob(job, 30_000);
+      return jobPayload(job);
+    }
+    return { ok: false, status: "error", error: `未知工具：${toolName}` };
+  });
+}
+
 export default definePlugin({
   activate(context) {
     startServer(context);
+    void registerAiTools(context).catch((error) => {
+      context.logger.warn?.(`vendor-ai backend could not register Catty tools: ${error instanceof Error ? error.message : String(error)}`);
+    });
+
+    context.subscriptions.add(context.commands.registerCommand(`${PLUGIN_ID}.patchCatty`, async () => {
+      const status = cattyPatchStatus();
+      if (status.patched) {
+        await context.ui.quickPick("厂商 AI — 全局 Catty", [{
+          id: "ok",
+          label: "全局 Catty 补丁已经生效。串口/SSH 会话里的 Catty 现在能看到 vendor_assistant_ask。",
+          description: status.globalFile,
+        }]).catch(() => undefined);
+        return null;
+      }
+      const choice = await context.ui.quickPick("厂商 AI — 让全局 Catty 调用厂商 AI", [{
+        id: "patch",
+        label: "现在修复（需要管理员权限，修复后重启 Netcatty）",
+        description: "修改 Netcatty 的渲染资源，使串口/SSH 会话的 Catty 也能看到厂商 AI 工具",
+      }, {
+        id: "cancel",
+        label: "取消",
+      }]).catch(() => undefined);
+      if (choice !== "patch") return null;
+      const result = await applyCattyPatch(context);
+      await context.ui.quickPick("厂商 AI — 全局 Catty", [{
+        id: result.ok ? "ok" : "error",
+        label: result.ok
+          ? (result.already ? "补丁已经生效，无需重复修复。" : "补丁已应用。请完全退出并重新打开 Netcatty，然后重连串口/SSH 会话。")
+          : (result.error || "补丁失败。"),
+        description: result.detail,
+      }]).catch(() => undefined);
+      return null;
+    }));
+
     context.logger.info?.("Vendor AI backend activated");
   },
 

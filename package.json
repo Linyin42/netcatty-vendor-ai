@@ -1,13 +1,14 @@
 {
   "name": "netcatty-vendor-ai",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Netcatty plugins that ask vendor official AI assistants inside the Catty sidebar",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node build.mjs",
-    "pack": "node build.mjs && node ../Netcatty/packages/plugin-cli/dist/cli.js pack .package-frontend --out ./com.linyin.vendor-ai-0.3.0.ncpkg && node ../Netcatty/packages/plugin-cli/dist/cli.js pack .package-backend --out ./com.linyin.vendor-ai-backend-0.3.0.ncpkg",
+    "pack": "node build.mjs && node ../Netcatty/packages/plugin-cli/dist/cli.js pack .package-frontend --out ./com.linyin.vendor-ai-0.4.0.ncpkg && node ../Netcatty/packages/plugin-cli/dist/cli.js pack .package-backend --out ./com.linyin.vendor-ai-backend-0.4.0.ncpkg",
     "validate": "node ../Netcatty/packages/plugin-cli/dist/cli.js validate .package-frontend && node ../Netcatty/packages/plugin-cli/dist/cli.js validate .package-backend"
   }
 }
+

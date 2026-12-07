@@ -10,7 +10,7 @@
     "en": "Ask Huawei, H3C, Ruijie, Cisco, Juniper or Aruba's official AI inside Netcatty's Catty sidebar. Requires the Vendor AI Backend plugin.",
     "zh-CN": "在 Netcatty 的 Catty 侧边栏里直接问华为、H3C、锐捷、Cisco、Juniper、Aruba 的官方 AI。需要同时安装「厂商 AI 后台驱动」插件。"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -105,3 +105,4 @@
     ]
   }
 }
+

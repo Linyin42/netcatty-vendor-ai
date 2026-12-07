@@ -10,12 +10,19 @@
     "en": "Background browser driver for the Vendor AI plugin. Runs a localhost-only service on 127.0.0.1:48765 and reuses the signed-in vendor browser profiles.",
     "zh-CN": "厂商 AI 插件的后台浏览器驱动。仅在 127.0.0.1:48765 提供本机服务，复用已登录的厂商浏览器配置。"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
     "netcatty": ">=1.2.0",
     "api": ">=0.1.0-internal.1 <0.2.0"
+  },
+  "features": {
+    "required": [
+      "ai.sidebar-tools",
+      "ai.model-invocation",
+      "commands.interactive"
+    ]
   },
   "main": {
     "node": "dist/backend.js"
@@ -26,10 +33,31 @@
   "permissions": {
     "required": [
       "runtime.advanced",
-      "settings.read"
+      "settings.read",
+      "ai.invoke",
+      "commands",
+      "menus",
+      "ui.interact"
     ]
   },
   "contributes": {
+    "commands": [
+      {
+        "id": "com.linyin.vendor-ai.backend.patchCatty",
+        "title": {
+          "en": "Vendor AI: Enable vendor tools in global Catty",
+          "zh-CN": "厂商 AI: 让全局 Catty 调用厂商 AI"
+        },
+        "interactive": true
+      }
+    ],
+    "menus": [
+      {
+        "command": "com.linyin.vendor-ai.backend.patchCatty",
+        "location": "commandPalette",
+        "group": "厂商 AI"
+      }
+    ],
     "settings": [
       {
         "id": "com.linyin.vendor-ai.backend.profileRoot",
