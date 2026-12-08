@@ -11,7 +11,7 @@ Catty Agent（串口/SSH/终端侧边栏）──插件 AI 工具──> 厂商 
 - 串口/console 会话是只读的，Catty 不能 `terminal_execute` 写命令，正好用厂商 AI 工具查型号、命令和报错；
 - 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`。
 
-> 版本 `0.4.2` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+> 版本 `0.4.3` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
 
 ## 两个插件包
 
@@ -19,14 +19,14 @@ Netcatty 1.2.x 一个插件只能选一个运行时：页面需要浏览器运�
 
 | 插件 | 包 | 作用 |
 |---|---|---|
-| 厂商 AI | `com.linyin.vendor-ai-0.4.2.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
-| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.2.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
+| 厂商 AI | `com.linyin.vendor-ai-0.4.3.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
+| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.3.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
 
 **两个都要安装并启用。**
 
-## 让全局 Catty 调用厂商 AI（0.4.2 新增）
+## 让全局 Catty 调用厂商 AI（0.4.3 新增）
 
-Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.2 增加一个小的宿主编译补丁：
+Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.3 增加一个小的宿主编译补丁：
 
 1. 运行命令：
 
@@ -57,8 +57,8 @@ Netcatty 升级后补丁会失效，再运行一次上面的命令即可。
 Release 里有两个资产：
 
 ```text
-com.linyin.vendor-ai-0.4.2.ncpkg
-com.linyin.vendor-ai-backend-0.4.2.ncpkg
+com.linyin.vendor-ai-0.4.3.ncpkg
+com.linyin.vendor-ai-backend-0.4.3.ncpkg
 ```
 
 分别导入 Netcatty，或在 Settings → Plugins 里安装。需要 `NETCATTY_PLUGIN_DEV=1`。
@@ -77,7 +77,15 @@ com.linyin.vendor-ai-backend-0.4.2.ncpkg
 用 vendor_assistant_ask 问锐捷 RG-S5750 怎么查看版本和光功率
 ```
 
-0.4.2 的 Catty 会优先调用 `vendor_assistant_ask`，而不是去串口里执行 `show version`（串口会话对 AI 是只读的，写不进去）。如果它需要读设备当前输出，会用 `terminal_poll` 读串口已有回显，然后让你手动输入厂商 AI 给出的命令。
+0.4.3 的 Catty 对串口/console 会话会使用插件全局工具 **`console_execute`** 下发命令并读回屏幕，不依赖 Netcatty 原生 `terminal_execute`（后者对串口会话可能只读）。厂商型号/命令/报错/版本问题仍会先调 `vendor_assistant_ask`。
+
+实测：在串口 COM5 的 Catty 里说「用 console_execute 执行 show version」，插件向锐捷 S2928G-E 下发命令并返回：
+
+```text
+System description      : Ruijie Full Gigabit Security & Intelligence Access Switch (S2928G-E)
+System software version : RGOS 10.4(2b12) Release(154722)
+System serial number    : G1G304J002013
+```
 
 ## Catty 工具
 
@@ -109,7 +117,19 @@ com.linyin.vendor-ai-backend-0.4.2.ncpkg
 
 最多等约 30 秒；Catty 按工具描述自动重复调用。
 
-## 登录（0.4.2 起）
+### `console_execute`
+
+```json
+{
+  "sessionId": "b6d9ef65-...",
+  "command": "show version",
+  "waitMs": 1500
+}
+```
+
+向打开的串口/console（COM）或终端会话发送一条命令，等待 `waitMs`，返回可见屏幕输出。`sessionId` 可省略；如果当前只有一个串口会话，插件会自动选中它。遇到 `--More--` 分页时再调用一次，`command` 传空格；需要退回上级视图时传 `exit`。
+
+## 登录（0.4.2+）
 
 登录是**手动流程**：
 
@@ -163,8 +183,8 @@ x-vendor-ai-token: linyin-vendor-ai-2026
 ```powershell
 cd D:\github_ku\netcatty-vendor-ai
 node build.mjs
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.2.ncpkg
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.2.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.3.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.3.ncpkg
 ```
 
 ## 许可与来源
@@ -174,5 +194,6 @@ GPL-3.0-or-later。
 `src/vendor/cdp.cjs`、`driver.cjs`、`specs.cjs` 改编自 Netcatty 的 GPL-3.0
 `electron/bridges/aiBridge/vendorAssistant/`。厂商站点选择器以各厂商公开页面为准，
 商标归各厂商所有。
+
 
 

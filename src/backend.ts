@@ -454,6 +454,20 @@ async function registerAiTools(context: PluginContext): Promise<void> {
       },
       risk: "read",
     },
+    {
+      name: "console_execute",
+      description: "Send one command to an open serial/console (COM) or terminal session and return the visible screen output. Use this instead of terminal_execute for serial/console sessions, which may reject AI writes. Pass sessionId when known (from get_environment or workspace_get_session_info); if omitted and exactly one serial session is open, this tool uses it. Wait waitMs (default 1500) for the device to respond.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          sessionId: { type: "string", description: "Open Netcatty session ID. Optional when only one serial session is open." },
+          command: { type: "string", description: "Command to send, without Enter." },
+          waitMs: { type: "integer", minimum: 100, maximum: 8000, description: "Milliseconds to wait for device output. Default 1500." },
+        },
+        required: ["command"],
+      },
+      risk: "write",
+    },
   ];
 
   await (context.ai as any).registerTools(tools, async (toolName: string, args: Record<string, any>) => {
@@ -486,6 +500,58 @@ async function registerAiTools(context: PluginContext): Promise<void> {
       if (!job) return { ok: false, status: "error", error: `没有找到任务 ${jobId}` };
       await waitForJob(job, 30_000);
       return jobPayload(job);
+    }
+    if (toolName === "console_execute") {
+      const terminals = (context as any).terminals;
+      if (!terminals || typeof terminals.sendInput !== "function") {
+        return { ok: false, status: "error", error: "终端控制 API 不可用" };
+      }
+      const command = String(args?.command ?? "").replace(/[\r\n]+/gu, " ").trim();
+      if (!command) return { ok: false, status: "error", error: "command 不能为空" };
+      let sessionId = typeof args?.sessionId === "string" ? args.sessionId : "";
+      if (!sessionId) {
+        let listed: any = null;
+        try {
+          listed = await terminals.listSessions();
+        } catch (error) {
+          return { ok: false, status: "error", error: `读取会话列表失败：${error instanceof Error ? error.message : String(error)}` };
+        }
+        const sessions = Array.isArray(listed) ? listed : listed?.sessions ?? [];
+        const serial = sessions.filter((session: any) => String(session?.protocol ?? session?.type ?? "").toLowerCase().includes("serial"));
+        if (serial.length === 1) {
+          sessionId = String(serial[0].sessionId ?? serial[0].id ?? "");
+        } else {
+          return {
+            ok: false,
+            status: "error",
+            error: serial.length ? "当前有多个串口会话，请传 sessionId" : "当前没有串口会话，请传 sessionId 或先在 Netcatty 打开串口会话",
+            sessions: sessions.map((session: any) => ({
+              sessionId: session?.sessionId ?? session?.id,
+              label: session?.label ?? session?.title,
+              protocol: session?.protocol ?? session?.type,
+            })),
+          };
+        }
+      }
+      if (!sessionId) return { ok: false, status: "error", error: "sessionId 为空" };
+      const waitMs = Math.max(100, Math.min(8_000, Number(args?.waitMs) || 1_500));
+      try {
+        await terminals.sendInput({ sessionId, data: `${command}\r` });
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        const screen = await terminals.readScreen({ sessionId, maxRows: 200 });
+        const lines = Array.isArray(screen?.lines) ? screen.lines : [];
+        return {
+          ok: true,
+          status: "ok",
+          sessionId,
+          command,
+          screen: lines.join("\n"),
+          lineCount: lines.length,
+          hint: "如果输出被 --More-- 分页，继续调用 console_execute，command 传空格；需要返回上级视图时传 exit。",
+        };
+      } catch (error) {
+        return { ok: false, status: "error", sessionId, error: error instanceof Error ? error.message : String(error) };
+      }
     }
     return { ok: false, status: "error", error: `未知工具：${toolName}` };
   });

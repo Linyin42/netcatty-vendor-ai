@@ -25,8 +25,9 @@ const GLOBAL_MARKER = "__netcattyVendorTools";
 const PANEL_MARKER = "__netcattyVendorToolsPoller";
 const GLOBAL_ANCHOR = "pluginTools:i.pluginContext?.tools";
 const PROMPT_ANCHOR = "## Guidelines\n\n1. **Plan before acting.**";
-const PROMPT_RULE_MARKER = "Vendor and read-only sessions";
-const PROMPT_RULE = "## Guidelines\n\n0. **Vendor and read-only sessions.** For Huawei/H3C/Ruijie/Cisco/Juniper/Aruba device model, CLI command, alarm or version questions, call vendor_assistant_ask first. On a read-only serial/console session, do not try to send commands with terminal_execute; use terminal_poll to read visible output and ask the user to type commands suggested by the vendor AI. vendor_assistant_ask is read-only and needs no writable terminal.\n\n1. **Plan before acting.**";
+const PROMPT_RULE_MARKER = "Vendor and serial/console sessions";
+const PROMPT_RULE = "## Guidelines\n\n0. **Vendor and serial/console sessions.** For Huawei/H3C/Ruijie/Cisco/Juniper/Aruba device model, CLI command, alarm or version questions, call vendor_assistant_ask first. On a serial/console session, use console_execute (sessionId + command) to send commands and read the screen; terminal_execute may reject serial sessions. Use terminal_poll when you only need to observe. terminal_execute is fine for normal SSH/local terminals.\n\n1. **Plan before acting.**";
+const OLD_PROMPT_RULE = "## Guidelines\n\n0. **Vendor and read-only sessions.** For Huawei/H3C/Ruijie/Cisco/Juniper/Aruba device model, CLI command, alarm or version questions, call vendor_assistant_ask first. On a read-only serial/console session, do not try to send commands with terminal_execute; use terminal_poll to read visible output and ask the user to type commands suggested by the vendor AI. vendor_assistant_ask is read-only and needs no writable terminal.\n\n1. **Plan before acting.**";
 
 const PANEL_POLLER = `
 // ${PANEL_MARKER}
@@ -73,8 +74,12 @@ function patchGlobal(text: string): string {
     );
   }
   if (!next.includes(PROMPT_RULE_MARKER)) {
-    if (!next.includes(PROMPT_ANCHOR)) throw new Error("找不到 Catty 系统提示词锚点");
-    next = next.replace(PROMPT_ANCHOR, PROMPT_RULE);
+    if (next.includes(OLD_PROMPT_RULE)) {
+      next = next.replace(OLD_PROMPT_RULE, PROMPT_RULE);
+    } else {
+      if (!next.includes(PROMPT_ANCHOR)) throw new Error("找不到 Catty 系统提示词锚点");
+      next = next.replace(PROMPT_ANCHOR, PROMPT_RULE);
+    }
   }
   return next;
 }
@@ -106,7 +111,7 @@ export function cattyPatchStatus(): { patched: boolean; assets?: string; globalF
     const globalText = fs.readFileSync(path.join(assets, globalFile), "utf8");
     const panelText = fs.readFileSync(path.join(assets, panelFile), "utf8");
     return {
-      patched: globalText.includes(GLOBAL_MARKER) && panelText.includes(PANEL_MARKER),
+      patched: globalText.includes(GLOBAL_MARKER) && globalText.includes(PROMPT_RULE_MARKER) && panelText.includes(PANEL_MARKER),
       assets,
       globalFile,
       panelFile,
