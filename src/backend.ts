@@ -360,20 +360,28 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
         return;
       }
       // Manual login: open a visible browser, do not submit saved credentials,
-      // and keep it open while the user signs in. Report launch success within
-      // 15 seconds instead of waiting for the whole sign-in.
+      // and keep it open while the user signs in. Return only after the browser
+      // actually launched, so a profile-lock/launch failure is visible to the
+      // user instead of a false "opened".
+      let resolveLaunched!: (value: any) => void;
+      const launched = new Promise((resolve) => { resolveLaunched = resolve; });
       const loginPromise = vendorDriver.openLogin(vendor.key, {
         timeoutMs: 600_000,
         headless: false,
         manual: true,
+        onLaunched: (info: any) => resolveLaunched({ ok: true, status: "opened", launched: true, logged: false, ...info }),
         ...(await driverOptions(context)),
       });
-      void loginPromise.catch((error) => {
+      void loginPromise.then((result: any) => {
+        if (result?.ok === false) resolveLaunched(result);
+      }).catch((error) => {
+        resolveLaunched({ ok: false, status: "error", error: error instanceof Error ? error.message : String(error) });
         context.logger.warn?.(`vendor-ai backend login failed: ${error instanceof Error ? error.message : String(error)}`);
       });
       const opened = await Promise.race([
+        launched,
         loginPromise,
-        new Promise((resolve) => setTimeout(() => resolve({ ok: true, status: "opened", race: true, logged: false }), 15_000)),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: false, status: "error", error: "打开浏览器超时（30 秒）；请检查 Edge/Chrome 是否可用，或厂商配置目录是否被占用。" }), 30_000)),
       ]) as any;
       if (!opened || opened.ok === false) {
         send(res, 500, {
@@ -603,3 +611,4 @@ export default definePlugin({
     jobs.clear();
   },
 });
+

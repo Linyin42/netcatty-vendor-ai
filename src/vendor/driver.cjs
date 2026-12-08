@@ -9,8 +9,29 @@
  * answer to settle and shuts the browser down again.
  */
 
+const { execFileSync } = require("node:child_process");
 const { CdpError, CdpSession, findBrowser, launchBrowser, sleep } = require("./cdp.cjs");
 const specs = require("./specs.cjs");
+
+/** Kill stale Edge/Chrome processes that still hold this vendor profile. */
+function killBrowsersUsingProfile(profileDir) {
+  if (process.platform !== "win32") return;
+  try {
+    const profile = String(profileDir).replace(/'/gu, "''");
+    const script = [
+      `$profile = '${profile}'`,
+      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\"",
+      "  | Where-Object { $_.CommandLine -like ('*' + $profile + '*') }",
+      "  | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+    ].join("\n");
+    execFileSync("powershell.exe", ["-NoProfile", "-Command", script], {
+      windowsHide: true,
+      timeout: 15_000,
+    });
+  } catch {
+    // Best effort; a locked profile will surface as a launch error.
+  }
+}
 
 const POLL_INTERVAL_MS = 700;
 const COMPOSER_TIMEOUT_MS = 45000;
@@ -496,6 +517,8 @@ async function ask(vendor, question, options = {}) {
 
   // A sign-in window left open by the login flow owns the profile directory.
   await closeLingeringLogin(spec.key);
+  killBrowsersUsingProfile(profile);
+  await sleep(300);
 
   let launched;
   try {
@@ -575,6 +598,8 @@ async function openLogin(vendor, options = {}) {
   // user sign in by hand, and never auto-submit saved credentials.
   const manual = options.manual === true;
   await closeLingeringLogin(spec.key);
+  killBrowsersUsingProfile(profile);
+  await sleep(300);
   let keepOpen = false;
   const alreadyLoggedIn = specs.loginState(spec.key, profileRoot) === "logged";
   let launched;
@@ -589,10 +614,16 @@ async function openLogin(vendor, options = {}) {
   }
   const started = Date.now();
   try {
+    try {
+      options.onLaunched?.({ browser: launched.browser, pid: launched.child.pid });
+    } catch {
+      // The callback is best effort.
+    }
     const session = await CdpSession.connect(launched.webSocketUrl, 20000);
     try {
       await session.call("Page.enable", {});
       await session.navigate(matchUrl(spec, options.question || "你好"));
+      await session.call("Page.bringToFront", {}).catch(() => {});
       const probeScript = specs.probeScript(spec);
       let probeErrors = 0;
       let signInTries = 0;

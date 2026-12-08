@@ -195,7 +195,10 @@ async function launchBrowser({ profileDir, headless = true, browserPath = null }
   if (headless) args.push("--headless=new", "--disable-gpu");
   args.push("about:blank");
 
-  const child = spawn(browser, args, { stdio: "ignore", windowsHide: true });
+  // A hidden console window is fine for headless automation, but a visible
+  // login browser must not be started with SW_HIDE or Chromium creates its
+  // main window hidden and the user cannot sign in.
+  const child = spawn(browser, args, { stdio: "ignore", windowsHide: headless });
   const started = Date.now();
   let lastError = "DevToolsActivePort was not written";
   while (Date.now() - started < LAUNCH_TIMEOUT_MS) {
