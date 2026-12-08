@@ -11,7 +11,7 @@ Catty Agent（串口/SSH/终端侧边栏）──插件 AI 工具──> 厂商 
 - 串口/console 会话是只读的，Catty 不能 `terminal_execute` 写命令，正好用厂商 AI 工具查型号、命令和报错；
 - 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`。
 
-> 版本 `0.4.1` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+> 版本 `0.4.2` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
 
 ## 两个插件包
 
@@ -19,14 +19,14 @@ Netcatty 1.2.x 一个插件只能选一个运行时：页面需要浏览器运�
 
 | 插件 | 包 | 作用 |
 |---|---|---|
-| 厂商 AI | `com.linyin.vendor-ai-0.4.1.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
-| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.1.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
+| 厂商 AI | `com.linyin.vendor-ai-0.4.2.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
+| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.2.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
 
 **两个都要安装并启用。**
 
-## 让全局 Catty 调用厂商 AI（0.4.1 新增）
+## 让全局 Catty 调用厂商 AI（0.4.2 新增）
 
-Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.1 增加一个小的宿主编译补丁：
+Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.2 增加一个小的宿主编译补丁：
 
 1. 运行命令：
 
@@ -57,8 +57,8 @@ Netcatty 升级后补丁会失效，再运行一次上面的命令即可。
 Release 里有两个资产：
 
 ```text
-com.linyin.vendor-ai-0.4.1.ncpkg
-com.linyin.vendor-ai-backend-0.4.1.ncpkg
+com.linyin.vendor-ai-0.4.2.ncpkg
+com.linyin.vendor-ai-backend-0.4.2.ncpkg
 ```
 
 分别导入 Netcatty，或在 Settings → Plugins 里安装。需要 `NETCATTY_PLUGIN_DEV=1`。
@@ -77,7 +77,7 @@ com.linyin.vendor-ai-backend-0.4.1.ncpkg
 用 vendor_assistant_ask 问锐捷 RG-S5750 怎么查看版本和光功率
 ```
 
-0.4.1 的 Catty 会优先调用 `vendor_assistant_ask`，而不是去串口里执行 `show version`（串口会话对 AI 是只读的，写不进去）。如果它需要读设备当前输出，会用 `terminal_poll` 读串口已有回显，然后让你手动输入厂商 AI 给出的命令。
+0.4.2 的 Catty 会优先调用 `vendor_assistant_ask`，而不是去串口里执行 `show version`（串口会话对 AI 是只读的，写不进去）。如果它需要读设备当前输出，会用 `terminal_poll` 读串口已有回显，然后让你手动输入厂商 AI 给出的命令。
 
 ## Catty 工具
 
@@ -109,13 +109,24 @@ com.linyin.vendor-ai-backend-0.4.1.ncpkg
 
 最多等约 30 秒；Catty 按工具描述自动重复调用。
 
+## 登录（0.4.2 起）
+
+登录是**手动流程**：
+
+1. 点「厂商 AI」页面里的「登录」，或运行 `厂商 AI: 登录厂商助手`；
+2. 后台打开一个**可见的 Edge/Chrome 窗口**，停在厂商登录页；
+3. 用户自己完成账号/SSO/验证码登录；
+4. 回到「厂商 AI」页面点「刷新状态」。
+
+后台不会自动提交保存的账号密码；`/login` 只负责打开浏览器，最多等约 15 秒确认窗口已启动就返回。登录窗口会保持打开，用户在 10 分钟内完成即可。登录态保存在 `~/.aiterminal/assistant_profiles`，之后查询直接复用。
+
 ## 命令
 
 | 命令 | 说明 |
 |---|---|
 | `厂商 AI: 让全局 Catty 调用厂商 AI` | 应用/检查宿主补丁（管理员权限） |
 | `厂商 AI: 打开 Catty 助手` | 在「厂商 AI」页打开侧边栏 |
-| `厂商 AI: 登录厂商助手` | 选择厂商，弹出可见浏览器完成登录 |
+| `厂商 AI: 登录厂商助手` | 选择厂商，打开可见浏览器，用户手动登录 |
 | `厂商 AI: 查看厂商登录状态` | 查看六家厂商登录态 |
 
 后台驱动插件设置：
@@ -152,8 +163,8 @@ x-vendor-ai-token: linyin-vendor-ai-2026
 ```powershell
 cd D:\github_ku\netcatty-vendor-ai
 node build.mjs
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.1.ncpkg
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.1.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.2.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.2.ncpkg
 ```
 
 ## 许可与来源
@@ -163,4 +174,5 @@ GPL-3.0-or-later。
 `src/vendor/cdp.cjs`、`driver.cjs`、`specs.cjs` 改编自 Netcatty 的 GPL-3.0
 `electron/bridges/aiBridge/vendorAssistant/`。厂商站点选择器以各厂商公开页面为准，
 商标归各厂商所有。
+
 

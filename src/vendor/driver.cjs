@@ -571,6 +571,9 @@ async function openLogin(vendor, options = {}) {
   const profileRoot = options.profileRoot || specs.defaultProfileRoot();
   const profile = specs.profileDir(spec.key, profileRoot);
   const timeoutMs = Math.max(30000, Math.min(1800000, Number(options.timeoutMs) || 600000));
+  // Manual mode is the normal Netcatty flow: open a visible browser, let the
+  // user sign in by hand, and never auto-submit saved credentials.
+  const manual = options.manual === true;
   await closeLingeringLogin(spec.key);
   let keepOpen = false;
   const alreadyLoggedIn = specs.loginState(spec.key, profileRoot) === "logged";
@@ -619,7 +622,8 @@ async function openLogin(vendor, options = {}) {
         // old loop spinning long after the user finished signing in.
         const onSignInPage = looksLikeLoginUrl(spec, page ? page.url : "");
         if (page && page.hasBox && page.panel && !onSignInPage) {
-          const confirmed = !page.login && (signInSubmitted || alreadyLoggedIn);
+          const confirmed = !page.login && (signInSubmitted || alreadyLoggedIn
+            || (manual && Date.now() - started > 8000));
           if (confirmed) specs.markLoggedIn(spec.key, profileRoot);
           // Leaving the window open lets the user finish signing in on pages
           // that show their composer before any sign-in happens.
@@ -640,7 +644,9 @@ async function openLogin(vendor, options = {}) {
           };
         }
         // Sign in with the saved account so the button is a single step.
-        if (signInTries < 4 && Date.now() >= nextSignInAt && (onSignInPage || (page && page.login))) {
+        // Manual mode deliberately skips this: the user opens the vendor site
+        // and signs in with whatever account/SSO they choose.
+        if (!manual && signInTries < 4 && Date.now() >= nextSignInAt && (onSignInPage || (page && page.login))) {
           signInTries += 1;
           nextSignInAt = Date.now() + 8000;
           const outcome = await trySignIn(session, spec, profileRoot);

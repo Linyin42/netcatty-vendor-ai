@@ -22,7 +22,7 @@ import vendorSpecs from "./vendor/specs.cjs";
 const PLUGIN_ID = "com.linyin.vendor-ai.backend";
 const SETTING_PROFILE_ROOT = `${PLUGIN_ID}.profileRoot`;
 const SETTING_BROWSER_PATH = `${PLUGIN_ID}.browserPath`;
-const SERVER_VERSION = "0.3.0";
+const SERVER_VERSION = "0.4.2";
 const PORT = 48765;
 const LOCAL_TOKEN = "linyin-vendor-ai-2026";
 const DEFAULT_ASK_TIMEOUT_MS = 240_000;
@@ -359,14 +359,42 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
         send(res, 400, { ok: false, status: "error", error: `未知厂商：${String(body.vendor ?? "")}` });
         return;
       }
-      void vendorDriver.openLogin(vendor.key, {
-        timeoutMs: 180_000,
+      // Manual login: open a visible browser, do not submit saved credentials,
+      // and keep it open while the user signs in. Report launch success within
+      // 15 seconds instead of waiting for the whole sign-in.
+      const loginPromise = vendorDriver.openLogin(vendor.key, {
+        timeoutMs: 600_000,
         headless: false,
+        manual: true,
         ...(await driverOptions(context)),
-      }).catch((error) => {
+      });
+      void loginPromise.catch((error) => {
         context.logger.warn?.(`vendor-ai backend login failed: ${error instanceof Error ? error.message : String(error)}`);
       });
-      send(res, 200, { ok: true, status: "opened", vendor: vendor.key, vendorName: vendor.name, hint: "已打开可见浏览器，请完成登录后刷新状态。" });
+      const opened = await Promise.race([
+        loginPromise,
+        new Promise((resolve) => setTimeout(() => resolve({ ok: true, status: "opened", race: true, logged: false }), 15_000)),
+      ]) as any;
+      if (!opened || opened.ok === false) {
+        send(res, 500, {
+          ok: false,
+          status: "error",
+          vendor: vendor.key,
+          vendorName: vendor.name,
+          error: opened?.error || "打开厂商登录浏览器失败",
+        });
+        return;
+      }
+      send(res, 200, {
+        ok: true,
+        status: "opened",
+        vendor: vendor.key,
+        vendorName: vendor.name,
+        logged: opened.logged === true,
+        hint: opened.logged === true
+          ? "该厂商已经登录，可直接使用。"
+          : "已打开可见浏览器，请手动完成厂商登录；登录后点“刷新状态”。",
+      });
       return;
     }
     send(res, 404, { ok: false, error: "not found" });

@@ -192,8 +192,10 @@ function installView(context: any): void {
           login.textContent = "登录";
           login.addEventListener("click", async () => {
             login.disabled = true;
-            const result = await request("/login", { method: "POST", body: { vendor: vendor.key }, timeoutMs: 10_000 });
-            if (hint) hint.textContent = result.ok ? `已打开 ${vendor.name} 登录窗口，完成登录后点“刷新状态”。` : (result.error || "打开登录窗口失败。");
+            const result = await request("/login", { method: "POST", body: { vendor: vendor.key }, timeoutMs: 30_000 });
+            if (hint) hint.textContent = result.ok
+              ? (result.logged ? `${vendor.name} 已经登录。` : `已打开 ${vendor.name} 可见浏览器，请手动完成登录；登录后点“刷新状态”。`)
+              : (result.error || "打开登录窗口失败。");
             login.disabled = false;
           });
           row.appendChild(name);
@@ -256,12 +258,14 @@ function installCommands(context: any, request: (pathname: string, init?: Networ
       description: list.loginText?.[vendor.key] || vendor.login || "",
     }))).catch(() => undefined);
     if (!selected) return null;
-    const result = await request("/login", { method: "POST", body: { vendor: selected }, timeoutMs: 10_000 });
+    const result = await request("/login", { method: "POST", body: { vendor: selected }, timeoutMs: 30_000 });
     const vendor = (list.vendors || []).find((item: any) => item.key === selected);
     await context.ui.quickPick("厂商 AI 登录", [{
       id: "ok",
       label: result.ok
-        ? `已打开 ${vendor?.name || selected} 登录窗口，完成登录后运行“查看登录状态”。`
+        ? (result.logged
+          ? `${vendor?.name || selected} 已经登录。`
+          : `已打开 ${vendor?.name || selected} 可见浏览器，请手动完成登录；登录后运行“查看登录状态”。`)
         : (result.error || "打开登录窗口失败。"),
     }]).catch(() => undefined);
     return null;
