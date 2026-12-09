@@ -22,6 +22,16 @@ const VENDORS = [
   { key: "cisco", name: "Cisco" },
   { key: "juniper", name: "Juniper" },
   { key: "aruba", name: "Aruba" },
+  { key: "arista", name: "Arista" },
+  { key: "extreme", name: "Extreme" },
+  { key: "dell", name: "Dell" },
+  { key: "nvidia", name: "NVIDIA" },
+  { key: "fortinet", name: "Fortinet" },
+  { key: "zte", name: "ZTE" },
+  { key: "nokia", name: "Nokia" },
+  { key: "allied", name: "Allied Telesis" },
+  { key: "maipu", name: "Maipu" },
+  { key: "fiberhome", name: "Fiberhome" },
 ];
 
 type NetworkInit = {
@@ -185,16 +195,19 @@ function installView(context: any): void {
           name.className = "name";
           name.textContent = vendor.name || vendor.key;
           const unavailable = vendor.available === false;
+          const docs = vendor.docs === true;
           const state = document.createElement("span");
-          state.className = `state${!unavailable && vendor.login === "logged" ? " logged" : ""}`;
+          state.className = `state${!unavailable && !docs && vendor.login === "logged" ? " logged" : ""}`;
           state.textContent = unavailable
             ? "不可用"
-            : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录"));
+            : docs
+              ? "文档搜索"
+              : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录"));
           if (vendor.note) state.title = vendor.note;
           const login = document.createElement("button");
           login.type = "button";
-          login.textContent = unavailable ? "不可用" : "登录";
-          if (unavailable) {
+          login.textContent = unavailable ? "不可用" : docs ? "文档" : "登录";
+          if (unavailable || docs) {
             login.disabled = true;
             if (vendor.note) login.title = vendor.note;
           }
@@ -253,7 +266,9 @@ function installCommands(context: any, request: (pathname: string, init?: Networ
       label: `${vendor.name || vendor.key} (${vendor.key})`,
       description: vendor.available === false
         ? "不可用"
-        : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录")),
+        : vendor.docs === true
+          ? "官方文档搜索"
+          : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录")),
     }));
     if (list.status === "offline") items.unshift({ id: "__offline__", label: list.error || "后台驱动未连接", description: "请安装 com.linyin.vendor-ai.backend" });
     await context.ui.quickPick("厂商 AI 登录状态", items).catch(() => undefined);
@@ -265,7 +280,7 @@ function installCommands(context: any, request: (pathname: string, init?: Networ
     const selected = await context.ui.quickPick("选择要登录的厂商", (list.vendors || []).map((vendor: any) => ({
       id: vendor.key,
       label: vendor.name || vendor.key,
-      description: vendor.available === false ? "不可用" : (list.loginText?.[vendor.key] || vendor.login || ""),
+      description: vendor.available === false ? "不可用" : vendor.docs === true ? "官方文档搜索（无需登录）" : (list.loginText?.[vendor.key] || vendor.login || ""),
     }))).catch(() => undefined);
     if (!selected) return null;
     const result = await request("/login", { method: "POST", body: { vendor: selected }, timeoutMs: 30_000 });
@@ -288,20 +303,29 @@ export default definePlugin({
 
     const request = createBackendClient(context);
     installCommands(context, request);
+    let vendorKeys = VENDORS.map((vendor) => vendor.key);
+    try {
+      const list = await request("/vendors", { timeoutMs: 10_000 });
+      if (Array.isArray(list.vendors) && list.vendors.length > 0) {
+        vendorKeys = list.vendors.map((vendor: any) => String(vendor.key));
+      }
+    } catch {
+      // Keep the built-in six when the backend is offline.
+    }
     const tools = [
       {
         name: "vendor_assistant_list",
-        description: "List the supported network-vendor official AI assistants (Huawei WeiKnow, H3C Zhiliao, Ruijie AZAI, Cisco, Juniper, Aruba) and their sign-in state. Call this before vendor_assistant_ask when the vendor key is unclear.",
+        description: "List the supported switch vendors, their sign-in state and whether each is an official AI assistant or an official documentation search. Call this before vendor_assistant_ask when the vendor key is unclear.",
         inputSchema: { type: "object", properties: {}, required: [] },
         risk: "read",
       },
       {
         name: "vendor_assistant_ask",
-        description: "Ask a network vendor's official AI assistant for command syntax, alarms, version behaviour or configuration. Put the device model and version in `question` (or pass `model`). Queries often take 30-120 seconds. If the result is {status:'running',jobId}, immediately call vendor_assistant_poll with that jobId and repeat until status is ok or error.",
+        description: "Ask a switch vendor's official AI assistant or official documentation search for command syntax, alarms, version behaviour or configuration. Put the device model and version in `question` (or pass `model`). Official AI answers often take 30-120 seconds; documentation search uses `question` directly (put the device model in the question for docs). If the result is {status:'running',jobId}, immediately call vendor_assistant_poll with that jobId and repeat until status is ok or error.",
         inputSchema: {
           type: "object",
           properties: {
-            vendor: { type: "string", enum: VENDORS.map((vendor) => vendor.key), description: "Vendor key: huawei / h3c / ruijie / cisco / juniper / aruba" },
+            vendor: { type: "string", enum: vendorKeys, description: `Vendor key: ${vendorKeys.join(" / ")}` },
             question: { type: "string", description: "The question for the official assistant. Include device model and software version when known." },
             model: { type: "string", description: "Optional device model or version, prefixed to the question when absent." },
           },
@@ -375,3 +399,4 @@ export default definePlugin({
     }
   },
 });
+

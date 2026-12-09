@@ -162,7 +162,7 @@ function clearCrashMarker(profileDir) {
  * Starts the browser and waits until it exposes a DevTools endpoint.
  * Returns the child process and the page WebSocket URL.
  */
-async function launchBrowser({ profileDir, headless = true, browserPath = null }) {
+async function launchBrowser({ profileDir, headless = true, browserPath = null, proxyServer = null }) {
   const browser = findBrowser(browserPath);
   if (!browser) {
     throw new CdpError("no Microsoft Edge or Google Chrome installation found");
@@ -193,6 +193,9 @@ async function launchBrowser({ profileDir, headless = true, browserPath = null }
     "--disable-blink-features=AutomationControlled",
   ];
   if (headless) args.push("--headless=new", "--disable-gpu");
+  if (proxyServer) {
+    args.push(`--proxy-server=${proxyServer}`, "--proxy-bypass-list=<-loopback>");
+  }
   args.push("about:blank");
 
   // A hidden console window is fine for headless automation, but a visible

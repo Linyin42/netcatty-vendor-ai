@@ -10,7 +10,7 @@
     "en": "Background browser driver for the Vendor AI plugin. Runs a localhost-only service on 127.0.0.1:48765 and reuses the signed-in vendor browser profiles.",
     "zh-CN": "厂商 AI 插件的后台浏览器驱动。仅在 127.0.0.1:48765 提供本机服务，复用已登录的厂商浏览器配置。"
   },
-  "version": "0.4.5",
+  "version": "0.5.0",
   "publisher": "linyin",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -90,10 +90,39 @@
         "control": "text",
         "scope": "application",
         "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.backend.proxyServer",
+        "label": {
+          "en": "Browser proxy (optional)",
+          "zh-CN": "浏览器代理（可选）"
+        },
+        "description": {
+          "en": "Optional HTTP/SOCKS proxy for the vendor browser, e.g. http://127.0.0.1:7890. Needed for vendor sites blocked in your network.",
+          "zh-CN": "厂商浏览器使用的 HTTP/SOCKS 代理，例如 http://127.0.0.1:7890。访问被网络拦截的厂商站点时需要。"
+        },
+        "control": "text",
+        "scope": "application",
+        "default": ""
+      },
+      {
+        "id": "com.linyin.vendor-ai.backend.customVendors",
+        "label": {
+          "en": "Custom vendors JSON (optional)",
+          "zh-CN": "自定义厂商 JSON（可选）"
+        },
+        "description": {
+          "en": "JSON array of extra official-documentation search vendors: [{key,name,searchUrl,answer,aliases,unavailable}]. Leave empty for the built-in list (Extreme/NVIDIA/Nokia/Maipu work; Arista/Dell/Fortinet/ZTE/Allied/Fiberhome are marked unavailable with the reason). Set [] to disable extras.",
+          "zh-CN": "额外官方文档搜索厂商的 JSON 数组：[{key,name,searchUrl,answer,aliases,unavailable}]。留空使用内置列表（Extreme/NVIDIA/Nokia/Maipu 可用；Arista/Dell/Fortinet/ZTE/Allied/Fiberhome 标记为不可用并给出原因）；填 [] 可禁用。"
+        },
+        "control": "textarea",
+        "scope": "application",
+        "default": ""
       }
     ]
   }
 }
+
 
 
 

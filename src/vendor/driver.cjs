@@ -480,9 +480,18 @@ async function waitForQueryPage(spec, session, timeoutMs, profileRoot) {
         return { status: STATUS.CAPTCHA, error: `${spec.name} showed a verification challenge` };
       }
       const text = current.answer.trim();
+      if (spec.docs) {
+        const head = `${current.title || ""} ${text.slice(0, 400)}`.toLowerCase();
+        if (/(404|403|access denied|page not found|request blocked|web page blocked|error report|client challenge|captcha)/u.test(head)) {
+          return { status: STATUS.BLOCKED, error: `${spec.name} 官方文档页面不可访问（404/403/验证码）`, url: current.url };
+        }
+      }
       // Search-only pages (Cisco Search, vendor doc search) have no streaming
       // done marker; return once the result text has been stable for a few polls.
       if (spec.searchSettle) {
+        if (!text.trim() && /(没有找到|未找到|暂无|无相关|未上传|no results?|0 results)/iu.test(String(current.bodyTail || ""))) {
+          return { status: STATUS.NO_ANSWER, error: `${spec.name} 没有找到相关文档`, url: current.url };
+        }
         if (text.length >= MIN_ANSWER_CHARS) {
           if (text === settledText) settledRounds += 1;
           else { settledText = text; settledRounds = 0; }
@@ -537,6 +546,7 @@ async function ask(vendor, question, options = {}) {
       profileDir: profile,
       headless: options.headless !== false,
       browserPath: options.browserPath || null,
+      proxyServer: options.proxyServer || null,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -622,6 +632,7 @@ async function openLogin(vendor, options = {}) {
       profileDir: profile,
       headless: options.headless === true,
       browserPath: options.browserPath || null,
+      proxyServer: options.proxyServer || null,
     });
   } catch (error) {
     return failure(spec.key, spec.name, STATUS.BLOCKED, error instanceof Error ? error.message : String(error));
@@ -754,6 +765,7 @@ function status(options = {}) {
         url: spec.url,
         login: spec.unavailable ? "missing" : state.state,
         available: !spec.unavailable,
+        ...(spec.docs ? { docs: true } : {}),
         ...(spec.note || spec.unavailable ? { note: spec.note || spec.unavailable } : {}),
         dir: state.dir,
       };

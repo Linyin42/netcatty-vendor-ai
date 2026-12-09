@@ -180,6 +180,7 @@ const VENDORS = [
   {
     key: "cisco",
     name: "Cisco Search",
+    docs: true,
     note: "Cisco 官方搜索页（文档搜索，不是对话式 AI）",
     url: "https://search.cisco.com/search?query={q}",
     needsQuery: true,
@@ -229,6 +230,64 @@ function resolve(vendor) {
 }
 
 const LOGIN_MARKER = ".logged-in";
+
+const DOCS_DISMISS = [
+  "#onetrust-accept-btn-handler",
+  ".onetrust-close-btn-handler",
+  "#truste-consent-button",
+  "text=Accept All",
+  "text=Accept",
+  "text=接受",
+  "text=同意",
+];
+
+/**
+ * Adds user-configured official-documentation search vendors. These are not
+ * conversational AI assistants; they search the vendor's own docs/support site
+ * and return the result text.
+ */
+function registerCustomVendors(entries) {
+  if (!Array.isArray(entries)) return;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const key = String(entry.key || "").trim().toLowerCase();
+    if (!/^[a-z][a-z0-9_-]{1,31}$/u.test(key)) continue;
+    if (VENDORS.some((vendor) => vendor.key === key)) continue;
+    const url = String(entry.searchUrl || entry.url || "").trim();
+    const unavailable = String(entry.unavailable || "").trim();
+    if (!unavailable && !url.includes("{q}")) continue;
+    const name = String(entry.name || key).trim() || key;
+    const note = String(entry.note || (unavailable ? "" : "官方文档搜索（非对话式 AI）") || "").trim();
+    const answer = Array.isArray(entry.answer) && entry.answer.length
+      ? entry.answer.map(String)
+      : ["main", "#search-results", "#results", ".search-results", "body"];
+    VENDORS.push({
+      key,
+      name,
+      url,
+      docs: !unavailable,
+      note,
+      ...(unavailable ? { unavailable } : {}),
+      needsQuery: Boolean(url.includes("{q}")),
+      initJs: null,
+      click: [],
+      panel: [],
+      dismiss: [...DOCS_DISMISS],
+      input: [],
+      sendClick: [],
+      pressEnter: false,
+      answer,
+      answerLastChild: false,
+      answerLastMatch: false,
+      busy: [],
+      doneMarker: null,
+      searchSettle: true,
+      loginUrlMarkers: [],
+      loginTextMarkers: [],
+    });
+    ALIASES[key] = [key, name, ...(Array.isArray(entry.aliases) ? entry.aliases.map(String) : [])];
+  }
+}
 
 /**
  * Profile root for persistent vendor logins.
@@ -523,6 +582,7 @@ module.exports = {
   LOGIN_MARKER,
   SIGN_IN,
   resolve,
+  registerCustomVendors,
   defaultProfileRoot,
   profileDir,
   loginState,

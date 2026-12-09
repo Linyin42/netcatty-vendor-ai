@@ -22,7 +22,75 @@ import vendorSpecs from "./vendor/specs.cjs";
 const PLUGIN_ID = "com.linyin.vendor-ai.backend";
 const SETTING_PROFILE_ROOT = `${PLUGIN_ID}.profileRoot`;
 const SETTING_BROWSER_PATH = `${PLUGIN_ID}.browserPath`;
-const SERVER_VERSION = "0.4.5";
+const SETTING_PROXY = `${PLUGIN_ID}.proxyServer`;
+const SETTING_CUSTOM_VENDORS = `${PLUGIN_ID}.customVendors`;
+
+const DEFAULT_CUSTOM_VENDORS = [
+  {
+    key: "arista",
+    name: "Arista EOS 文档",
+    unavailable: "Arista 官网搜索有 CAPTCHA，docs.arista.com 需 Arista 员工 Google 登录；当前无法自动查询。",
+    aliases: ["arista", "阿里斯塔"],
+  },
+  {
+    key: "extreme",
+    name: "Extreme EXOS 文档",
+    searchUrl: "https://extreme-networks.my.site.com/ExtrSearch#q={q}&t=All&sort=relevancy",
+    answer: ["#coveo-result-list1", ".coveo-results-column"],
+    aliases: ["extreme", "极进"],
+  },
+  {
+    key: "dell",
+    name: "Dell PowerSwitch 文档",
+    unavailable: "Dell 支持搜索被 Akamai 403 拦截（Access Denied）；配置浏览器代理后可重试。",
+    aliases: ["dell", "戴尔"],
+  },
+  {
+    key: "nvidia",
+    name: "NVIDIA Spectrum 文档",
+    searchUrl: "https://docs.nvidia.com/search/index.html?q={q}",
+    answer: [".librarian-box-container", ".librarian-page-cascade", "#librarian-search"],
+    aliases: ["nvidia", "mellanox", "英伟达", "迈络思"],
+  },
+  {
+    key: "fortinet",
+    name: "Fortinet FortiSwitch 文档",
+    unavailable: "docs.fortinet.com 被当前网络网关拦截（Web Page Blocked）；配置浏览器代理后可重试。",
+    aliases: ["fortinet", "fortiswitch", "飞塔"],
+  },
+  {
+    key: "zte",
+    name: "ZTE ZXR10 文档",
+    unavailable: "ZTE 文档库需要登录 ZTE Support 账号，公开搜索不可用。",
+    aliases: ["zte", "中兴"],
+  },
+  {
+    key: "nokia",
+    name: "Nokia SR Linux 文档",
+    searchUrl: "https://documentation.nokia.com/srlinux/26-10/search.html?searchQuery={q}",
+    answer: ["#searchResults", "#results"],
+    aliases: ["nokia", "诺基亚", "srlinux"],
+  },
+  {
+    key: "allied",
+    name: "Allied Telesis 文档",
+    unavailable: "Allied Telesis 站点被 CloudFront 403 拦截；配置浏览器代理后可重试。",
+    aliases: ["allied", "alliedtelesis"],
+  },
+  {
+    key: "maipu",
+    name: "Maipu MyPower 文档",
+    unavailable: "迈普官网只有产品/新闻搜索，doc.maipu.com 文档库暂未上传 CLI 手册，无法回答命令类问题。",
+    aliases: ["maipu", "迈普"],
+  },
+  {
+    key: "fiberhome",
+    name: "Fiberhome 文档",
+    unavailable: "烽火官网没有公开文档搜索入口。",
+    aliases: ["fiberhome", "烽火"],
+  },
+];
+const SERVER_VERSION = "0.5.0";
 const PORT = 48765;
 const LOCAL_TOKEN = "linyin-vendor-ai-2026";
 const DEFAULT_ASK_TIMEOUT_MS = 240_000;
@@ -58,6 +126,7 @@ type VendorSummary = {
   name: string;
   login?: string;
   available?: boolean;
+  docs?: boolean;
   note?: string;
 };
 
@@ -101,21 +170,38 @@ async function readStringSetting(context: PluginContext, id: string): Promise<st
   }
 }
 
-async function driverOptions(context: PluginContext): Promise<{ profileRoot?: string; browserPath?: string }> {
+async function driverOptions(context: PluginContext): Promise<{ profileRoot?: string; browserPath?: string; proxyServer?: string }> {
   const profileRoot = await readStringSetting(context, SETTING_PROFILE_ROOT);
   const browserPath = await readStringSetting(context, SETTING_BROWSER_PATH);
+  const proxyServer = await readStringSetting(context, SETTING_PROXY);
   return {
     ...(profileRoot ? { profileRoot } : {}),
     ...(browserPath ? { browserPath } : {}),
+    ...(proxyServer ? { proxyServer } : {}),
   };
 }
 
-function resolveVendor(raw: unknown): { key: string; name: string; unavailable?: string; note?: string } | undefined {
+async function loadCustomVendors(context: PluginContext): Promise<void> {
+  const raw = await readStringSetting(context, SETTING_CUSTOM_VENDORS);
+  let entries: any = DEFAULT_CUSTOM_VENDORS;
+  if (raw && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) entries = parsed;
+    } catch (error) {
+      context.logger.warn?.(`vendor-ai customVendors JSON is invalid: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  vendorSpecs.registerCustomVendors(entries);
+}
+
+function resolveVendor(raw: unknown): { key: string; name: string; unavailable?: string; docs?: boolean; note?: string } | undefined {
   const spec = vendorSpecs.resolve(String(raw ?? ""));
   if (!spec) return undefined;
   return {
     key: String(spec.key),
     name: String(spec.name),
+    ...(spec.docs ? { docs: true } : {}),
     ...(spec.unavailable ? { unavailable: String(spec.unavailable) } : {}),
     ...(spec.note ? { note: String(spec.note) } : {}),
   };
@@ -141,6 +227,7 @@ async function vendorStatus(context: PluginContext): Promise<{
         name: String(vendor.name),
         login: String(vendor.login || "missing"),
         ...(vendor.available === false ? { available: false } : {}),
+        ...(vendor.docs ? { docs: true } : {}),
         ...(vendor.note ? { note: String(vendor.note) } : {}),
       }))
       : [];
@@ -346,7 +433,7 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
         return;
       }
       const model = typeof body.model === "string" ? body.model.trim() : "";
-      if (model && !question.toLowerCase().includes(model.toLowerCase())) {
+      if (!vendor.docs && model && !question.toLowerCase().includes(model.toLowerCase())) {
         question = `设备型号：${model}。${question}`;
       }
       const job = startAsk(context, vendor, question, clampTimeout(body.timeoutMs));
@@ -374,6 +461,10 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
       }
       if (vendor.unavailable) {
         send(res, 409, { ok: false, status: "error", vendor: vendor.key, vendorName: vendor.name, error: vendor.unavailable });
+        return;
+      }
+      if (vendor.docs) {
+        send(res, 400, { ok: false, status: "error", vendor: vendor.key, vendorName: vendor.name, error: "这是官方文档搜索厂商，无需登录。" });
         return;
       }
       // Manual login: open a visible browser, do not submit saved credentials,
@@ -446,20 +537,21 @@ function startServer(context: PluginContext): void {
 }
 
 async function registerAiTools(context: PluginContext): Promise<void> {
+  const vendorKeys = (vendorSpecs.VENDORS as any[]).map((spec) => String(spec.key));
   const tools = [
     {
       name: "vendor_assistant_list",
-      description: "List the supported network-vendor official AI assistants (Huawei WeiKnow, H3C Zhiliao, Ruijie AZAI, Cisco, Juniper, Aruba) and their sign-in state. Call this before vendor_assistant_ask when the vendor key is unclear.",
+      description: "List the supported switch vendors, their sign-in state and whether each is an official AI assistant or an official documentation search. Call this before vendor_assistant_ask when the vendor key is unclear.",
       inputSchema: { type: "object", properties: {}, required: [] },
       risk: "read",
     },
     {
       name: "vendor_assistant_ask",
-      description: "Ask a network vendor's official AI assistant for a device model, CLI command, alarm, version behaviour or configuration syntax. This works without a writable terminal, including read-only serial/console sessions. Put the device model and version in `question` (or pass `model`). Queries often take 30-120 seconds. If the result is {status:'running',jobId}, immediately call vendor_assistant_poll with that jobId and repeat until status is ok or error.",
+      description: "Ask a switch vendor's official AI assistant or official documentation search for a device model, CLI command, alarm, version behaviour or configuration syntax. This works without a writable terminal, including read-only serial/console sessions. Put the device model and version in `question` (or pass `model`). Official AI answers often take 30-120 seconds; documentation search uses `question` directly (put the device model in the question for docs). If the result is {status:'running',jobId}, immediately call vendor_assistant_poll with that jobId and repeat until status is ok or error.",
       inputSchema: {
         type: "object",
         properties: {
-          vendor: { type: "string", enum: ["huawei", "h3c", "ruijie", "cisco", "juniper", "aruba"], description: "Vendor key: huawei / h3c / ruijie / cisco / juniper / aruba" },
+          vendor: { type: "string", enum: vendorKeys, description: `Vendor key: ${vendorKeys.join(" / ")}` },
           question: { type: "string", description: "The question for the official assistant. Include device model and software version when known." },
           model: { type: "string", description: "Optional device model or version, prefixed to the question when absent." },
         },
@@ -513,7 +605,7 @@ async function registerAiTools(context: PluginContext): Promise<void> {
       let question = typeof args?.question === "string" ? args.question.trim() : "";
       if (!question) return { ok: false, status: "error", error: "question 不能为空" };
       const model = typeof args?.model === "string" ? args.model.trim() : "";
-      if (model && !question.toLowerCase().includes(model.toLowerCase())) {
+      if (!vendor.docs && model && !question.toLowerCase().includes(model.toLowerCase())) {
         question = `设备型号：${model}。${question}`;
       }
       const job = startAsk(context, vendor, question, clampTimeout(args?.timeoutMs));
@@ -584,7 +676,8 @@ async function registerAiTools(context: PluginContext): Promise<void> {
 }
 
 export default definePlugin({
-  activate(context) {
+  async activate(context) {
+    await loadCustomVendors(context);
     startServer(context);
     void registerAiTools(context).catch((error) => {
       context.logger.warn?.(`vendor-ai backend could not register Catty tools: ${error instanceof Error ? error.message : String(error)}`);
@@ -629,5 +722,7 @@ export default definePlugin({
     jobs.clear();
   },
 });
+
+
 
 
