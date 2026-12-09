@@ -11,7 +11,7 @@ Catty Agent（串口/SSH/终端侧边栏）──插件 AI 工具──> 厂商 
 - 串口/console 会话是只读的，Catty 不能 `terminal_execute` 写命令，正好用厂商 AI 工具查型号、命令和报错；
 - 浏览器默认无头运行，登录态复用 `~/.aiterminal/assistant_profiles`。
 
-> 版本 `0.4.4` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
+> 版本 `0.4.5` · GPL-3.0-or-later · 浏览器驱动与站点选择器改编自 Netcatty 的 GPL-3.0 vendor-assistant 实现。
 
 ## 两个插件包
 
@@ -19,14 +19,14 @@ Netcatty 1.2.x 一个插件只能选一个运行时：页面需要浏览器运�
 
 | 插件 | 包 | 作用 |
 |---|---|---|
-| 厂商 AI | `com.linyin.vendor-ai-0.4.4.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
-| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.4.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
+| 厂商 AI | `com.linyin.vendor-ai-0.4.5.ncpkg` | 贡献「厂商 AI」页面、视图工具、命令 |
+| 厂商 AI 后台驱动 | `com.linyin.vendor-ai-backend-0.4.5.ncpkg` | Node 运行时，启动 `127.0.0.1:48765`，注册全局 Catty 工具 |
 
 **两个都要安装并启用。**
 
-## 让全局 Catty 调用厂商 AI（0.4.4 新增）
+## 让全局 Catty 调用厂商 AI（0.4.5 新增）
 
-Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.4 增加一个小的宿主编译补丁：
+Netcatty 1.2.x 原生只把插件工具放进**插件页面的侧边栏**；普通串口/SSH 会话的 Catty 看不到。0.4.5 增加一个小的宿主编译补丁：
 
 1. 运行命令：
 
@@ -57,8 +57,8 @@ Netcatty 升级后补丁会失效，再运行一次上面的命令即可。
 Release 里有两个资产：
 
 ```text
-com.linyin.vendor-ai-0.4.4.ncpkg
-com.linyin.vendor-ai-backend-0.4.4.ncpkg
+com.linyin.vendor-ai-0.4.5.ncpkg
+com.linyin.vendor-ai-backend-0.4.5.ncpkg
 ```
 
 分别导入 Netcatty，或在 Settings → Plugins 里安装。需要 `NETCATTY_PLUGIN_DEV=1`。
@@ -77,7 +77,7 @@ com.linyin.vendor-ai-backend-0.4.4.ncpkg
 用 vendor_assistant_ask 问锐捷 RG-S5750 怎么查看版本和光功率
 ```
 
-0.4.4 的 Catty 对串口/console 会话会使用插件全局工具 **`console_execute`** 下发命令并读回屏幕，不依赖 Netcatty 原生 `terminal_execute`（后者对串口会话可能只读）。厂商型号/命令/报错/版本问题仍会先调 `vendor_assistant_ask`。
+0.4.5 的 Catty 对串口/console 会话会使用插件全局工具 **`console_execute`** 下发命令并读回屏幕，不依赖 Netcatty 原生 `terminal_execute`（后者对串口会话可能只读）。厂商型号/命令/报错/版本问题仍会先调 `vendor_assistant_ask`。
 
 实测：在串口 COM5 的 Catty 里说「用 console_execute 执行 show version」，插件向锐捷 S2928G-E 下发命令并返回：
 
@@ -86,6 +86,19 @@ System description      : Ruijie Full Gigabit Security & Intelligence Access Swi
 System software version : RGOS 10.4(2b12) Release(154722)
 System serial number    : G1G304J002013
 ```
+
+## 各厂商状态（0.4.5 实测）
+
+| 厂商 | 状态 | 说明 |
+|---|---|---|
+| 华为 WeiKnow | ✅ 可用 | 官方 AI，已登录；命令/光功率回答正常 |
+| H3C 知了 | 🔐 需登录 | 页面可打开；未登录时提示“登录后才可以操作” |
+| 锐捷 AI闪电侠 (AZAI) | ✅ 可用 | 新地址 `ocs.ruijie.com.cn/chat/#/ai`，游客也能提问 |
+| Cisco Search | ✅ 文档搜索 | `search.cisco.com` 是搜索结果页，不是对话式 AI |
+| Juniper Ask AI | ❌ 不可用 | 官方 `ask-ai` 页面 404；HPE 文档搜索被 CloudFront 403 |
+| Aruba Ask AI | ❌ 不可用 | HPE/Aruba 官方页面 404/403 |
+
+不可用厂商在页面里显示“不可用”，登录按钮禁用，`vendor_assistant_ask` 会立即返回原因，不会再等 4 分钟超时。
 
 ## Catty 工具
 
@@ -129,11 +142,11 @@ System serial number    : G1G304J002013
 
 向打开的串口/console（COM）或终端会话发送一条命令，等待 `waitMs`，返回可见屏幕输出。`sessionId` 可省略；如果当前只有一个串口会话，插件会自动选中它。遇到 `--More--` 分页时再调用一次，`command` 传空格；需要退回上级视图时传 `exit`。
 
-## 登录（0.4.2+，0.4.4 修复窗口不可见）
+## 登录（0.4.2+，0.4.5 修复窗口不可见）
 
 登录是**手动流程**：
 
-0.4.4 修复了登录窗口被 `windowsHide` 隐藏的问题：现在会真正弹出可见的 Edge/Chrome 窗口并置前。`windowsHide` 只在无头查询时使用；登录时会先清理同厂商配置目录的残留浏览器进程，避免配置目录被占用。
+0.4.5 修复了登录窗口被 `windowsHide` 隐藏的问题：现在会真正弹出可见的 Edge/Chrome 窗口并置前。`windowsHide` 只在无头查询时使用；登录时会先清理同厂商配置目录的残留浏览器进程，避免配置目录被占用。
 
 1. 点「厂商 AI」页面里的「登录」，或运行 `厂商 AI: 登录厂商助手`；
 2. 后台打开一个**可见的 Edge/Chrome 窗口**，停在厂商登录页；
@@ -185,8 +198,8 @@ x-vendor-ai-token: linyin-vendor-ai-2026
 ```powershell
 cd D:\github_ku\netcatty-vendor-ai
 node build.mjs
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.4.ncpkg
-node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.4.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-frontend --out .\com.linyin.vendor-ai-0.4.5.ncpkg
+node ..\Netcatty\packages\plugin-cli\dist\cli.js pack .package-backend --out .\com.linyin.vendor-ai-backend-0.4.5.ncpkg
 ```
 
 ## 许可与来源
@@ -196,6 +209,7 @@ GPL-3.0-or-later。
 `src/vendor/cdp.cjs`、`driver.cjs`、`specs.cjs` 改编自 Netcatty 的 GPL-3.0
 `electron/bridges/aiBridge/vendorAssistant/`。厂商站点选择器以各厂商公开页面为准，
 商标归各厂商所有。
+
 
 
 

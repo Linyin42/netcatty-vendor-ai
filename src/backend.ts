@@ -22,7 +22,7 @@ import vendorSpecs from "./vendor/specs.cjs";
 const PLUGIN_ID = "com.linyin.vendor-ai.backend";
 const SETTING_PROFILE_ROOT = `${PLUGIN_ID}.profileRoot`;
 const SETTING_BROWSER_PATH = `${PLUGIN_ID}.browserPath`;
-const SERVER_VERSION = "0.4.2";
+const SERVER_VERSION = "0.4.5";
 const PORT = 48765;
 const LOCAL_TOKEN = "linyin-vendor-ai-2026";
 const DEFAULT_ASK_TIMEOUT_MS = 240_000;
@@ -57,6 +57,8 @@ type VendorSummary = {
   key: string;
   name: string;
   login?: string;
+  available?: boolean;
+  note?: string;
 };
 
 type VendorAnswer = {
@@ -108,10 +110,15 @@ async function driverOptions(context: PluginContext): Promise<{ profileRoot?: st
   };
 }
 
-function resolveVendor(raw: unknown): { key: string; name: string } | undefined {
+function resolveVendor(raw: unknown): { key: string; name: string; unavailable?: string; note?: string } | undefined {
   const spec = vendorSpecs.resolve(String(raw ?? ""));
   if (!spec) return undefined;
-  return { key: String(spec.key), name: String(spec.name) };
+  return {
+    key: String(spec.key),
+    name: String(spec.name),
+    ...(spec.unavailable ? { unavailable: String(spec.unavailable) } : {}),
+    ...(spec.note ? { note: String(spec.note) } : {}),
+  };
 }
 
 function loginText(login: string | undefined): string {
@@ -133,6 +140,8 @@ async function vendorStatus(context: PluginContext): Promise<{
         key: String(vendor.key),
         name: String(vendor.name),
         login: String(vendor.login || "missing"),
+        ...(vendor.available === false ? { available: false } : {}),
+        ...(vendor.note ? { note: String(vendor.note) } : {}),
       }))
       : [];
     return { ok: Boolean(status?.ok), vendors, browser: status?.browser };
@@ -327,6 +336,10 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
         send(res, 400, { ok: false, status: "error", error: `未知厂商：${String(body.vendor ?? "")}` });
         return;
       }
+      if (vendor.unavailable) {
+        send(res, 409, { ok: false, status: "error", vendor: vendor.key, vendorName: vendor.name, error: vendor.unavailable });
+        return;
+      }
       let question = typeof body.question === "string" ? body.question.trim() : "";
       if (!question) {
         send(res, 400, { ok: false, status: "error", error: "question 不能为空" });
@@ -357,6 +370,10 @@ async function handleRequest(context: PluginContext, req: http.IncomingMessage, 
       const vendor = resolveVendor(body.vendor);
       if (!vendor) {
         send(res, 400, { ok: false, status: "error", error: `未知厂商：${String(body.vendor ?? "")}` });
+        return;
+      }
+      if (vendor.unavailable) {
+        send(res, 409, { ok: false, status: "error", vendor: vendor.key, vendorName: vendor.name, error: vendor.unavailable });
         return;
       }
       // Manual login: open a visible browser, do not submit saved credentials,
@@ -492,6 +509,7 @@ async function registerAiTools(context: PluginContext): Promise<void> {
     if (toolName === "vendor_assistant_ask") {
       const vendor = resolveVendor(args?.vendor);
       if (!vendor) return { ok: false, status: "error", error: `未知厂商：${String(args?.vendor ?? "")}` };
+      if (vendor.unavailable) return { ok: false, status: "error", vendor: vendor.key, vendorName: vendor.name, error: vendor.unavailable };
       let question = typeof args?.question === "string" ? args.question.trim() : "";
       if (!question) return { ok: false, status: "error", error: "question 不能为空" };
       const model = typeof args?.model === "string" ? args.model.trim() : "";
@@ -611,4 +629,5 @@ export default definePlugin({
     jobs.clear();
   },
 });
+
 

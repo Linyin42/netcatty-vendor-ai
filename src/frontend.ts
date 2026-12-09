@@ -184,12 +184,20 @@ function installView(context: any): void {
           const name = document.createElement("span");
           name.className = "name";
           name.textContent = vendor.name || vendor.key;
+          const unavailable = vendor.available === false;
           const state = document.createElement("span");
-          state.className = `state${vendor.login === "logged" ? " logged" : ""}`;
-          state.textContent = list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录");
+          state.className = `state${!unavailable && vendor.login === "logged" ? " logged" : ""}`;
+          state.textContent = unavailable
+            ? "不可用"
+            : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录"));
+          if (vendor.note) state.title = vendor.note;
           const login = document.createElement("button");
           login.type = "button";
-          login.textContent = "登录";
+          login.textContent = unavailable ? "不可用" : "登录";
+          if (unavailable) {
+            login.disabled = true;
+            if (vendor.note) login.title = vendor.note;
+          }
           login.addEventListener("click", async () => {
             login.disabled = true;
             const result = await request("/login", { method: "POST", body: { vendor: vendor.key }, timeoutMs: 30_000 });
@@ -243,7 +251,9 @@ function installCommands(context: any, request: (pathname: string, init?: Networ
     const items = (list.vendors || []).map((vendor: any) => ({
       id: vendor.key,
       label: `${vendor.name || vendor.key} (${vendor.key})`,
-      description: list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录"),
+      description: vendor.available === false
+        ? "不可用"
+        : (list.loginText?.[vendor.key] || (vendor.login === "logged" ? "已登录" : vendor.login === "unknown" ? "未确认" : "未登录")),
     }));
     if (list.status === "offline") items.unshift({ id: "__offline__", label: list.error || "后台驱动未连接", description: "请安装 com.linyin.vendor-ai.backend" });
     await context.ui.quickPick("厂商 AI 登录状态", items).catch(() => undefined);
@@ -255,7 +265,7 @@ function installCommands(context: any, request: (pathname: string, init?: Networ
     const selected = await context.ui.quickPick("选择要登录的厂商", (list.vendors || []).map((vendor: any) => ({
       id: vendor.key,
       label: vendor.name || vendor.key,
-      description: list.loginText?.[vendor.key] || vendor.login || "",
+      description: vendor.available === false ? "不可用" : (list.loginText?.[vendor.key] || vendor.login || ""),
     }))).catch(() => undefined);
     if (!selected) return null;
     const result = await request("/login", { method: "POST", body: { vendor: selected }, timeoutMs: 30_000 });

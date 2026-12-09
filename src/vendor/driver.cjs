@@ -18,12 +18,7 @@ function killBrowsersUsingProfile(profileDir) {
   if (process.platform !== "win32") return;
   try {
     const profile = String(profileDir).replace(/'/gu, "''");
-    const script = [
-      `$profile = '${profile}'`,
-      "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\"",
-      "  | Where-Object { $_.CommandLine -like ('*' + $profile + '*') }",
-      "  | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
-    ].join("\n");
+    const script = `$profile = '${profile}'; Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like ('*' + $profile + '*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
     execFileSync("powershell.exe", ["-NoProfile", "-Command", script], {
       windowsHide: true,
       timeout: 15_000,
@@ -461,6 +456,8 @@ async function waitForQueryPage(spec, session, timeoutMs, profileRoot) {
   const deadline = Date.now() + timeoutMs;
   const probeScript = specs.probeScript(spec);
   let signInAttempted = false;
+  let settledText = "";
+  let settledRounds = 0;
   for (;;) {
     if (Date.now() >= deadline) {
       return { status: STATUS.TIMEOUT, error: `${spec.name} returned no answer block` };
@@ -483,6 +480,17 @@ async function waitForQueryPage(spec, session, timeoutMs, profileRoot) {
         return { status: STATUS.CAPTCHA, error: `${spec.name} showed a verification challenge` };
       }
       const text = current.answer.trim();
+      // Search-only pages (Cisco Search, vendor doc search) have no streaming
+      // done marker; return once the result text has been stable for a few polls.
+      if (spec.searchSettle) {
+        if (text.length >= MIN_ANSWER_CHARS) {
+          if (text === settledText) settledRounds += 1;
+          else { settledText = text; settledRounds = 0; }
+          if (settledRounds >= 4) {
+            return { status: STATUS.OK, text, url: current.url };
+          }
+        }
+      }
       const done = spec.doneMarker
         ? current.answer.includes(spec.doneMarker) || current.bodyTail.includes(spec.doneMarker)
         : false;
@@ -506,6 +514,9 @@ async function ask(vendor, question, options = {}) {
   const spec = specs.resolve(vendor);
   if (!spec) {
     return failure(String(vendor || ""), String(vendor || ""), STATUS.NO_ASSISTANT, "unknown vendor");
+  }
+  if (spec.unavailable) {
+    return failure(spec.key, spec.name, STATUS.NO_ASSISTANT, spec.unavailable);
   }
   const clean = sanitizeQuestion(question);
   if (!clean) {
@@ -590,6 +601,9 @@ async function openLogin(vendor, options = {}) {
   const spec = specs.resolve(vendor);
   if (!spec) {
     return failure(String(vendor || ""), String(vendor || ""), STATUS.NO_ASSISTANT, "unknown vendor");
+  }
+  if (spec.unavailable) {
+    return failure(spec.key, spec.name, STATUS.NO_ASSISTANT, spec.unavailable);
   }
   const profileRoot = options.profileRoot || specs.defaultProfileRoot();
   const profile = specs.profileDir(spec.key, profileRoot);
@@ -734,7 +748,15 @@ function status(options = {}) {
     browser: browser ? { path: browser, found: true } : { path: null, found: false },
     vendors: specs.VENDORS.map((spec) => {
       const state = specs.loginState(spec.key, profileRoot);
-      return { key: spec.key, name: spec.name, url: spec.url, login: state.state, dir: state.dir };
+      return {
+        key: spec.key,
+        name: spec.name,
+        url: spec.url,
+        login: spec.unavailable ? "missing" : state.state,
+        available: !spec.unavailable,
+        ...(spec.note || spec.unavailable ? { note: spec.note || spec.unavailable } : {}),
+        dir: state.dir,
+      };
     }),
   };
 }
