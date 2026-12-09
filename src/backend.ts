@@ -29,7 +29,7 @@ const DEFAULT_CUSTOM_VENDORS = [
   {
     key: "arista",
     name: "Arista EOS 文档",
-    unavailable: "Arista 官网搜索有 CAPTCHA，docs.arista.com 需 Arista 员工 Google 登录；当前无法自动查询。",
+    unavailable: "Arista 官网搜索有 CAPTCHA；docs.arista.com 需 Arista 员工登录，代理+正常 UA 仍不可用。",
     aliases: ["arista", "阿里斯塔"],
   },
   {
@@ -42,7 +42,7 @@ const DEFAULT_CUSTOM_VENDORS = [
   {
     key: "dell",
     name: "Dell PowerSwitch 文档",
-    unavailable: "Dell 支持搜索被 Akamai 403 拦截（Access Denied）；配置浏览器代理后可重试。",
+    unavailable: "Dell 支持搜索/API 被 Akamai 403 拦截（代理和正常 UA 仍返回 Access Denied）。",
     aliases: ["dell", "戴尔"],
   },
   {
@@ -55,7 +55,8 @@ const DEFAULT_CUSTOM_VENDORS = [
   {
     key: "fortinet",
     name: "Fortinet FortiSwitch 文档",
-    unavailable: "docs.fortinet.com 被当前网络网关拦截（Web Page Blocked）；配置浏览器代理后可重试。",
+    searchUrl: "https://docs.fortinet.com/search?q={q}",
+    answer: ["section.es-search", "#main"],
     aliases: ["fortinet", "fortiswitch", "飞塔"],
   },
   {
@@ -74,7 +75,8 @@ const DEFAULT_CUSTOM_VENDORS = [
   {
     key: "allied",
     name: "Allied Telesis 文档",
-    unavailable: "Allied Telesis 站点被 CloudFront 403 拦截；配置浏览器代理后可重试。",
+    searchUrl: "https://www.alliedtelesis.com/sg/en/search/?keywords={q}",
+    answer: ["main"],
     aliases: ["allied", "alliedtelesis"],
   },
   {
@@ -90,7 +92,7 @@ const DEFAULT_CUSTOM_VENDORS = [
     aliases: ["fiberhome", "烽火"],
   },
 ];
-const SERVER_VERSION = "0.5.0";
+const SERVER_VERSION = "0.5.1";
 const PORT = 48765;
 const LOCAL_TOKEN = "linyin-vendor-ai-2026";
 const DEFAULT_ASK_TIMEOUT_MS = 240_000;
@@ -722,6 +724,7 @@ export default definePlugin({
     jobs.clear();
   },
 });
+
 
 
 

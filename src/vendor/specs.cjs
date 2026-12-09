@@ -137,9 +137,9 @@ const VENDORS = [
     // The public Juniper Ask AI page is kept for reference, but it currently
     // returns 404 and HPE Juniper docs are blocked by CloudFront 403 here.
     name: "Juniper Ask AI",
-    url: "https://www.juniper.net/us/en/dm/ask-ai.html",
+    url: "https://networkingdocs.hpe.com/documentation/",
     needsQuery: false,
-    unavailable: "Juniper 官方 Ask AI 页面已下线（404）；HPE Juniper 文档搜索当前网络被 CloudFront 403 拦截。需要厂商新地址或代理。",
+    unavailable: "HPE Juniper 文档站需代理+正常 UA 才能打开；站内 Ask AI 有 hCaptcha，自动提交被拦截，暂不可用。",
     initJs: null,
     click: [],
     panel: [],
@@ -159,9 +159,9 @@ const VENDORS = [
     key: "aruba",
     // The HPE/Aruba Ask AI page currently returns 404/403.
     name: "Aruba Ask AI",
-    url: "https://www.arubanetworks.com/ask-ai/",
+    url: "https://networkingdocs.hpe.com/documentation/",
     needsQuery: false,
-    unavailable: "Aruba/HPE 官方 Ask AI 页面已下线（404/403）；需要厂商新地址或代理。",
+    unavailable: "HPE Aruba 文档站需代理+正常 UA 才能打开；站内 Ask AI 有 hCaptcha，自动提交被拦截，暂不可用。",
     initJs: null,
     click: [],
     panel: [],
